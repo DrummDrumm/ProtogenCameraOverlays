@@ -15,6 +15,10 @@ doesn't appear. Nothing in either plugin is changed.
 Previews of every style are in [previews/styles.png](previews/styles.png) (left of each pair: a locked target in view;
 right: none).
 
+![Every overlay style, with and without a locked target](previews/styles.png)
+
+![The Tynan style](previews/tynan.png)
+
 ## Install
 
 In Pulsar, open **Plugins**, add **Protogen Systems Camera Overlays** and restart the game. Until it's listed on
@@ -34,6 +38,8 @@ Report bugs on the [issues page](https://github.com/DrummDrumm/ProtogenCameraOve
 A camera that looks the way the ship flies gets a themed crosshair in the middle of its picture (full-screen view and
 Camera LCDs). "Forward" is the ship's seat (main cockpit, else the seat in control, else any cockpit), within 2 degrees.
 Previews: [previews/crosshairs.png](previews/crosshairs.png).
+
+![The crosshairs](previews/crosshairs.png)
 
 With **Fixed railguns** on, the crosshair is tied to the ship's fixed railguns (`sdx_railgun...Fixed`) that fire the
 camera's way:
