@@ -17,8 +17,10 @@ right: none).
 
 ## Install
 
-It isn't on PluginHub, so build it yourself: run `Deploy-LocalDev.ps1` with the game closed, then tick
-**Protogen Systems Camera Overlays** in Pulsar's local plugins and restart the game.
+In Pulsar, open **Plugins**, add **Protogen Systems Camera Overlays** and restart the game. Until it's listed on
+PluginHub, build it yourself: run `Deploy-LocalDev.ps1` with the game closed, then tick it in Pulsar's local plugins.
+
+Report bugs on the [issues page](https://github.com/DrummDrumm/ProtogenCameraOverlays/issues).
 
 ## What the overlay shows
 

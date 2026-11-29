@@ -8,11 +8,15 @@
   <Author>DrummDrumm</Author>
   <Tooltip>Themed targeting overlays on camera views, Camera LCD screens and the Target View window.</Tooltip>
   <Description>
-    Draws the SDX2 System Map's feed overlays (Tachi, UNN, Belter, Protogen, OPA, Tynan and Classic styles) over three pictures: a camera block's own full-screen view, LCDs showing a camera through the Camera LCD plugin, and the Target View plugin's window, and on Protogen Systems - Virtual Displays' camera screens. It can follow the theme and overlay colours set in the SDX2 System Map plugin, or use its own.
+    Themed overlays over a camera block's full-screen view, LCDs showing a camera (Camera LCD plugin), the Target View plugin's window and Protogen Systems - Virtual Displays' camera screens. Built for Sigma Draconis Expanse 2.
 
-    Camera LCD and Target View are optional: each overlay appears when its plugin is installed. One LCD can differ from the rest through its Custom Data ("overlay = off", "overlay = ProtoHex", "overlay theme = Tachi").
+    Shows the camera's name, zoom and the range to a target your ship has already locked. Forward cameras get a crosshair tied to your fixed railguns and their ready state. The target window shows your weapons' state, heat, fire control settings and painted point. It never aims or fires anything and shows no lead point.
 
-    Client side and drawing only. It shows the camera's name and, when a camera looks at the target your ship has already locked, the range to it; it finds and measures nothing itself. Settings: Pulsar's Config button, or Ctrl+Alt+O in game.
+    With the Camera Panning mod, controller zoom works, and an optional setting (off by default) holds forward cameras straight ahead.
+
+    Client side. Hooks Camera LCD and Target View and reads WeaponCore; all optional. Can follow the SDX2 System Map's theme.
+
+    Settings: Pulsar's Config button or Ctrl+Alt+O. Bugs: https://github.com/DrummDrumm/ProtogenCameraOverlays/issues
   </Description>
   <SourceDirectories>
     <Directory>ClientPlugin</Directory>
