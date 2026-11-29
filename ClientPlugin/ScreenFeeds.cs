@@ -63,7 +63,30 @@ internal static class ScreenFeeds
         if ((Stopwatch.GetTimestamp() - shot.Tick) > Stopwatch.Frequency / 4) return;
         var look = s.Resolve(Feed.Target, Plugin.Map);
         if (look.Style == FeedOverlay.None) return;
-        float kx = w / shot.ScreenW, ky = h / shot.ScreenH;
+        TargetWindow(canvas, s, look, shot, w / shot.ScreenW, h / shot.ScreenH, false);
+    }
+
+    private static readonly GameCanvas screenCanvas = new GameCanvas();
+
+    /// <summary>The same over Target View's picture on a Virtual Displays screen, at that rect (pixels).</summary>
+    public static bool TargetScreen(float x, float y, float w, float h)
+    {
+        var s = Plugin.Settings;
+        if (!s.Enabled || !s.TargetView || MySession.Static == null || w < 48 || h < 48) return false;
+        var look = s.Resolve(Feed.Target, Plugin.Map);
+        if (look.Style == FeedOverlay.None) return false;
+        var shot = new Links.TargetShot { X = x, Y = y, W = w, H = h };
+        try { TargetWindow(screenCanvas, s, look, shot, 1, 1, true); }
+        finally { screenCanvas.EndClips(); }
+        return true;
+    }
+
+    /// <summary>
+    /// Over the window at <paramref name="shot"/>. Its weapon icons go under it, or, when it fills a screen, along the
+    /// bottom inside it with the fire control lines above them.
+    /// </summary>
+    private static void TargetWindow(GameCanvas canvas, OverlaySettings s, OverlayLook look, Links.TargetShot shot, float kx, float ky, bool iconsInside)
+    {
         int b = Links.TargetBorder(Plugin.Now);
         var box = new Box((shot.X + b) * kx, (shot.Y + b) * ky, (shot.W - 2 * b) * kx, (shot.H - 2 * b) * ky);
         if (box.W < 48 || box.H < 48) return;
@@ -80,11 +103,14 @@ internal static class ScreenFeeds
         float unit = Math.Max(1f, box.H / 220f);
         DestOverlay.Draw(canvas, box, look.Style, look.Theme, unit, "TARGET", dist, true, look.Noise, Plugin.Now, "TGT");
         var info = s.FireControl ? Targeting.Read(Plugin.Now, shot, kx, ky, box) : default(TargetInfo);
-        if (info.Weapons > 0) TargetInfo.Draw(canvas, box, look.Theme, unit, info);
+        float icons = iconsInside && info.Weapons > 0 ? TargetInfo.DrawIcons(canvas, box.X, box.Y, box.W, unit, info, s.IconText, s.IconStyle, true) : 0;
+        if (info.Weapons > 0) TargetInfo.Draw(canvas, new Box(box.X, box.Y, box.W, box.H - icons), look.Theme, unit, info);
         if (s.ReadyPopup) ReadyPopup.Draw(canvas, box, look.Theme, unit, Targeting.Popup((MySession.Static.ControlledEntity?.Entity as MyCubeBlock)?.CubeGrid, Plugin.Now));
         canvas.PopClip();
         // a weapon each, under the window's own border
-        if (info.Weapons > 0) TargetInfo.DrawIcons(canvas, shot.X * kx, (shot.Y + shot.H) * ky + 2 * unit, shot.W * kx, unit, info, s.IconText, s.IconStyle);
+        if (info.Weapons <= 0) return;
+        if (iconsInside) TargetInfo.DrawIcons(canvas, box.X, box.Bottom - icons, box.W, unit, info, s.IconText, s.IconStyle);
+        else TargetInfo.DrawIcons(canvas, shot.X * kx, (shot.Y + shot.H) * ky + 2 * unit, shot.W * kx, unit, info, s.IconText, s.IconStyle);
     }
 
     /// <summary>A camera's name as its owner set it (never empty).</summary>

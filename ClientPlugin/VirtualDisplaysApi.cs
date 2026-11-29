@@ -46,6 +46,8 @@ namespace ProtogenVirtualDisplays.Api
         private Action<Dictionary<string, object>> setTheme;
         private Action<string, Func<Sandbox.ModAPI.IMyCameraBlock, string, Vector4, float, bool>> setCameraOverlay;
         private Func<Sandbox.ModAPI.IMyCameraBlock, MatrixD> cameraView;
+        private Action<string, Func<Vector4, bool>> setTargetOverlay;
+        private string targetName;
         private string overlayName;
         private readonly List<string> added = new List<string>();
 
@@ -65,6 +67,8 @@ namespace ProtogenVirtualDisplays.Api
         {
             try { foreach (var name in added) if (removeApps != null) removeApps(name); } catch { }
             try { if (overlayName != null && setCameraOverlay != null) setCameraOverlay(overlayName, null); } catch { }
+            try { if (targetName != null && setTargetOverlay != null) setTargetOverlay(targetName, null); } catch { }
+            targetName = null;
             overlayName = null;
             added.Clear();
             if (registered) MyAPIGateway.Utilities.UnregisterMessageHandler(Channel, OnMessage);
@@ -89,6 +93,7 @@ namespace ProtogenVirtualDisplays.Api
             Get(table, "RemoveApps", out removeApps);
             Get(table, "SetTheme", out setTheme);
             Get(table, "SetCameraOverlay", out setCameraOverlay);
+            Get(table, "SetTargetOverlay", out setTargetOverlay);
             Get(table, "CameraView", out cameraView);
             IsReady = true;
             // every time: Virtual Displays forgets its app providers when a world unloads
@@ -145,6 +150,19 @@ namespace ProtogenVirtualDisplays.Api
         {
             MatrixD world = cameraView != null ? cameraView(camera) : MatrixD.Identity;
             return world == MatrixD.Identity ? camera.WorldMatrix : world;
+        }
+
+        /// <summary>
+        /// Draws over the target camera's picture while it's on a virtual screen: draw(rect) is called every frame with the
+        /// picture's place in screen pixels (as for AddApps). null takes yours away. False when this Virtual Displays is too
+        /// old to have it (it then leaves Target View's window on the display, where you can draw over it yourself).
+        /// </summary>
+        public bool SetTargetOverlay(string name, Func<Vector4, bool> draw)
+        {
+            if (setTargetOverlay == null || string.IsNullOrEmpty(name)) return false;
+            setTargetOverlay(name, draw);
+            targetName = draw == null ? null : name;
+            return true;
         }
 
         /// <summary>

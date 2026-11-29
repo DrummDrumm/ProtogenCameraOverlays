@@ -179,12 +179,13 @@ public struct TargetInfo
     /// has a heat bar under its icon. <paramref name="style"/>: plain shapes, the weapons' silhouettes, or each weapon's own
     /// block icon from the game (larger, so more of them go a row per kind).
     /// <paramref name="top"/>: the window's bottom edge on the screen; nothing is drawn wider than the window.
+    /// Returns the height they take; with <paramref name="measure"/> nothing is drawn.
     /// </summary>
-    public static void DrawIcons(IMapCanvas c, float left, float top, float width, float u, TargetInfo v, bool labels = false, int style = Plain)
+    public static float DrawIcons(IMapCanvas c, float left, float top, float width, float u, TargetInfo v, bool labels = false, int style = Plain, bool measure = false)
     {
         bool shapes = style != Plain;
         int n = v.IconStates == null || v.IconKinds == null ? 0 : Math.Min(v.IconCount, Math.Min(v.IconStates.Length, v.IconKinds.Length));
-        if (n <= 0 || width <= 8) return;
+        if (n <= 0 || width <= 8) return 0;
         // the runs of one kind, and the longest of them
         int runs = 1, longest = 1, run = 1;
         for (int i = 1; i < n; i++)
@@ -197,7 +198,7 @@ public struct TargetInfo
         float size = Math.Min(full, room / (n * spread - (spread - 1) + (runs - 1)));
         bool split = runs > 1 && size < full - 0.01f;
         if (split) size = Math.Min(full, room / (longest * spread - (spread - 1)));
-        if (size < 2) return;
+        if (size < 2) return 0;
         float step = size * spread, t = size * (style == Blocks ? 0.4f : 0.7f);
         bool words = labels && t >= 5;   // letters too small to read are left out
         // room for the heat bars whenever heat is known, so the rows don't jump as guns warm up
@@ -207,8 +208,9 @@ public struct TargetInfo
         if (shapes) barGap += size * 0.08f;
         int rows = split ? runs : 1;
         float most = split ? longest * step - size * (spread - 1) : n * step - size * (spread - 1) + (runs - 1) * size;
-        float back = Math.Min(width, most + 2 * pad);
-        c.Rect(left + (width - back) / 2, top, back, rows * rowH + (rows + 1) * gapY, new MapColor(0, 0, 0, 150));
+        float back = Math.Min(width, most + 2 * pad), height = rows * rowH + (rows + 1) * gapY;
+        if (measure) return height;
+        c.Rect(left + (width - back) / 2, top, back, height, new MapColor(0, 0, 0, 150));
         float y = top + gapY + size / 2;
         for (int i = 0; i < n;)
         {
@@ -230,6 +232,7 @@ public struct TargetInfo
             y += rowH + gapY;
             i = end;
         }
+        return height;
     }
 
     /// <summary>A weapon block's kind by its subtype: 0 railgun, 1 torpedo launcher, 2 point defence, -1 other.</summary>

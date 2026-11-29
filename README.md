@@ -172,7 +172,7 @@ camera screens (a camera block or a camera group), instead of their plain frame 
 theme, the range to a locked target, the crosshair and the camera details, as set for the camera view here. The
 screen's caption is used for the name (*CAMS 2/3: CAM B* on a group screen). Turning off the camera view (or the
 plugin) gives the screens their plain frame back. Virtual Displays turns those pictures so the seat's up is up, and the
-crosshair and gun marks are placed on the turned picture. Without Virtual Displays nothing changes.
+crosshair and gun marks are placed on the turned picture. Its *CAM - Target camera* screen gets the target overlay too, with the weapon icons along the bottom of the picture. Without Virtual Displays nothing changes.
 
 ## Settings
 

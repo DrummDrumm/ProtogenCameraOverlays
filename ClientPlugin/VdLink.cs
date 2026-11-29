@@ -24,7 +24,11 @@ internal static class VdLink
         try
         {
             api = new VirtualDisplaysApi();
-            api.Load(() => Linked = api.SetCameraOverlay(Name, Draw));
+            api.Load(() =>
+            {
+                Linked = api.SetCameraOverlay(Name, Draw);
+                api.SetTargetOverlay(Name, DrawTarget);
+            });
         }
         catch (Exception e) { Plugin.LogThrottled("Virtual Displays link failed: " + e.Message); api = null; }
     }
@@ -35,6 +39,9 @@ internal static class VdLink
         api = null;
         Linked = false;
     }
+
+    /// <summary>Called by Virtual Displays every frame its target camera screen shows Target View's picture.</summary>
+    private static bool DrawTarget(Vector4 rect) => ScreenFeeds.TargetScreen(rect.X, rect.Y, rect.Z, rect.W);
 
     /// <summary>Called by Virtual Displays every frame a camera screen shows a picture; rect is in screen pixels.</summary>
     private static bool Draw(Sandbox.ModAPI.IMyCameraBlock block, string caption, Vector4 rect, float fov)
