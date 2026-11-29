@@ -1,0 +1,233 @@
+# Protogen Systems Camera Overlays
+
+A Pulsar client plugin for Space Engineers (built for Sigma Draconis Expanse 2). It draws the SDX2 System Map's feed
+overlays over three pictures:
+
+| Picture | Needs | How it is drawn |
+|---|---|---|
+| A camera block's own full-screen view | nothing | game sprites over the screen |
+| LCDs showing a camera | the **Camera LCD** plugin | blended into the LCD's texture right after Camera LCD draws the camera |
+| The target window | the **Target View** plugin | game sprites over the window, inside its border |
+
+Camera LCD and Target View are optional. Each is found by name when the game starts; without one, its overlay simply
+doesn't appear. Nothing in either plugin is changed.
+
+Previews of every style are in [previews/styles.png](previews/styles.png) (left of each pair: a locked target in view;
+right: none).
+
+## Install
+
+It isn't on PluginHub, so build it yourself: run `Deploy-LocalDev.ps1` with the game closed, then tick
+**Protogen Systems Camera Overlays** in Pulsar's local plugins and restart the game.
+
+## What the overlay shows
+
+- The camera's name (Target View's window reads `TARGET`, never the grid's name).
+- **Range only to a target your ship has already locked** (the game's lock, or Target View's), and only while the
+  camera looks at it. With no lock the marks are dim and the range reads `----`. The plugin finds and measures nothing
+  itself, so it gives no information the client didn't already show.
+
+## Crosshair on forward cameras
+
+A camera that looks the way the ship flies gets a themed crosshair in the middle of its picture (full-screen view and
+Camera LCDs). "Forward" is the ship's seat (main cockpit, else the seat in control, else any cockpit), within 2 degrees.
+Previews: [previews/crosshairs.png](previews/crosshairs.png).
+
+With **Fixed railguns** on, the crosshair is tied to the ship's fixed railguns (`sdx_railgun...Fixed`) that fire the
+camera's way:
+
+- brackets mark the window the guns steer inside on their own (5 degrees each way, as the SDX2 Weapons mod defines all
+  five fixed railguns), labelled `RAIL` and the number of guns;
+- with a locked target, a small diamond marks where the guns' own line lands at that range (the offset between camera
+  and guns only shows at close range), and the brackets read `IN ARC` while the target is inside the window and within
+  the guns' 10 km reach.
+
+That much is geometry from your own ship's blocks. Guns on subgrids aren't counted.
+
+With **Live gun state** on, WeaponCore is asked about those railguns through its own mod API (read only):
+
+- `RDY`, `1/2 RDY` or `NOT RDY` after the gun count. "Ready" is WeaponCore's own answer: working, loaded and
+  charged. With no gun ready the window stays dim;
+- a small widget per gun in a row under the reticle, in the theme's own shape (round for Tachi, a bar for UNN, a
+  hexagon for Protogen, a diamond for OPA, a block for Belter, a square otherwise) and colours:
+  - solid, bright: **ready**;
+  - outlined with a core: **loaded**, but it can't fire yet (charging, heat, switched off);
+  - outlined with a dot: **loading**;
+  - outlined in the theme's warning colour and struck through: **empty**;
+  - a dim outline: not ready, cause unknown.
+
+  Loaded, loading and empty come from WeaponCore's own weapon object (its round count and reload flag), read by name
+  like the targeting settings below; if that can't be read the widgets show only ready or not ready;
+- `TRACK` while a gun holds a target of its own;
+- the diamond moves to where the barrels really point (at the locked target's range, else 10 km out), so you see the
+  guns steer inside their window. A dot fills it while a gun tracks.
+
+The barrel's line also settles which way each railgun block fires, so the window no longer rests on a guess about the
+block's orientation. Without WeaponCore (or if it doesn't answer) the crosshair stays as described above. It does not
+show a lead point, and it never sets, aims or fires anything.
+
+## Zoom and gun details on cameras
+
+With **Zoom and gun details** on, the lower left of a camera's picture (full screen and on LCDs) shows:
+
+- `ZOOM 250%` - how far the camera is zoomed in over its widest view (`100%`: not zoomed);
+- a line for each fixed railgun firing the camera's way (up to six), for example
+  `RAIL 1   RDY   TRACK   AUTO   SUB ANY` (just `RAIL` for a single gun): its state (`RDY`, `LOADED`, `LOADING`,
+  `EMPTY` or `NOT RDY`) and `TRACK` (with **Live gun state** on), and that gun's own fire control mode and subsystem
+  from its terminal.
+
+The railguns' window round the crosshair is dropped when you zoom in past it (it would be bigger than the picture), and
+its `RAIL xN` label goes with it; these lines stay.
+
+**Camera Panning mod (on SDX2).** That mod pins each camera's zoom limits to the view it wants and moves them only for
+the mouse wheel, so the game's controller zoom did nothing. While a controller's zoom in or out is held, the plugin
+moves the mod's zoom the way the wheel does, smoothly; the zoom readout measures from the mod's stored widest view.
+With **Lock forward cameras** on, cameras that look the way the ship flies (by how the block is mounted) are held
+straight ahead: the mod's panning is skipped for them and a pan already made is undone. Other cameras still pan.
+Without the mod, the game's own zoom is left alone.
+
+## Targeting in the target window
+
+With **Targeting readout** on (and WeaponCore in the world), Target View's window also shows, on a strip near
+its bottom edge:
+
+- one line each for `RAIL` (railguns), `TORP` (torpedo launchers) and `PDC` (point defence), for example
+  `RAIL x2   1/2 RDY   PAINTER   SUB POWER`:
+  - `xN` - how many of that kind the ship you fly has (subgrids not counted). A kind it doesn't have reads `----`;
+  - `RDY`, `n/N RDY` or `NOT RDY` - how many WeaponCore says are ready to fire (working, loaded, charged). Left out if
+    WeaponCore's mod API doesn't answer;
+  - the fire control mode set in their terminals: `AUTO`, `MANUAL`, `PAINTER`, or `MIXED` when they differ;
+  - `SUB` - the subsystem they are set to go for: `ANY`, `OFFENSE`, `UTILITY`, `POWER`, `PRODUCTION`, `THRUST`,
+    `JUMPING`, `STEERING`, or `MIXED`.
+
+  Kinds are told apart by block type (`sdx_railgun...`, `sdx_torpedo...`, `sdx_pdc...`); other WeaponCore weapons
+  aren't listed.
+
+Under the window sits a row of small icons, one per listed weapon (railguns first, then torpedoes, then point defence,
+with a gap between kinds). Each kind has its own shape - a railgun is an upright barrel with two prongs, a torpedo
+launcher a pointed dart, a point defence gun a round turret - and the colours are fixed so they read at a look:
+
+- **green**, solid: ready to fire;
+- **amber**: loaded but can't fire yet (a core), or loading (a dot);
+- **red**, struck through: empty;
+- **grey**: broken, switched off, or not known.
+
+The icons sit centred under the window, in one row while that fits at full size. When it does not - a ship with 2
+railguns, 4 torpedo launchers and 12 point defence guns, say - each kind the ship has gets a row of its own, so the
+icons stay full size; only past that do they shrink to stay within the window's width (64 at most).
+
+**Railgun ready notice.** When one of the ship's railguns becomes ready to fire (reloaded, recharged, switched back
+on), `RAILGUN READY` appears just above the reticle (the middle of the picture) in the camera view, of Camera LCD screens showing that ship's cameras,
+and of the target window, for about two and a half seconds. With several railguns it reads `RAILGUN READY  1/2` while
+others are still loading and `RAILGUNS READY` when the last one is. It follows every railgun on the ship, fixed or
+turreted, and is checked twice a second. Turn it off with **Railgun ready notice**.
+
+**Weapon icons** picks how they are drawn:
+
+- **Plain shapes**: the barrel, dart and circle above.
+- **Silhouettes**: in the manner of the System Map's ship icons - a twin-rail railgun, a finned torpedo and a point
+  defence turret seen from above, muzzle up, outlined in the state's colour and filled by state (strong ready, lighter
+  loaded, faint loading, outline only otherwise).
+- **Block previews**: each weapon's own block picture from the game (the one in the build menu), so an MCRN turret
+  and an OPA one look different. The picture is tinted with the state's colour and dimmer the less ready the weapon
+  is. These icons are about twice the size, so a ship with many weapons goes to a row per kind sooner.
+
+**Heat.** A weapon with heat in it (the point defence guns, in practice) has a thin bar under its icon that fills as it
+heats, with a notch where trouble starts:
+
+- pale: firing freely. The notch is at 80%, where WeaponCore starts to cut the gun's rate of fire.
+- orange, and the icon with it (`HOT`): heat is slowing its fire. This lasts until it has cooled below 40%.
+- red, with a flame in the icon (`OVH`): overheated and silent. The notch moves to the level it must cool to before
+  it fires again (82% for most), so the bar shows how long that will be.
+
+A gun that is switched off keeps its heat: SDX2's point defence guns only cool while on. The `PDC` line in the window
+counts them too (`2 HOT   1 OVH`). The heat is WeaponCore's own figure on your client, which the server corrects every
+couple of seconds.
+
+With **Weapon icon letters** on, each icon has its state under it in a few letters: `RDY` ready, `LD` loaded, `RLD`
+reloading, `MT` empty, `NR` not ready, `OFF` off or broken, `HOT` slowed by heat, `OVH` overheated. The icons spread out to make room; if they have shrunk too
+far for the letters to be read, the letters are left out.
+
+When you have painted a point on the target (Target View's painter key, or WeaponCore's own), a small bracketed
+crosshair marks that point in the window with `PAINT` and the name of the block there. It is bright while at least one
+weapon is in painter mode, dim otherwise.
+
+All of this is your own ship's settings and your own painted point. It does not show which block a weapon in auto mode
+has picked, and nothing about the target beyond the name of the block you pointed at. These settings aren't in
+WeaponCore's mod API, so they are read from WeaponCore's objects by name (as Target View does for the painted point);
+if a WeaponCore update renames them, that part of the readout goes blank rather than wrong.
+
+## On Virtual Displays' camera screens
+
+With the **Protogen Systems - Virtual Displays** plugin loaded, the camera overlay is also drawn on its in-cockpit
+camera screens (a camera block or a camera group), instead of their plain frame and crosshair: the frame style and
+theme, the range to a locked target, the crosshair and the camera details, as set for the camera view here. The
+screen's caption is used for the name (*CAMS 2/3: CAM B* on a group screen). Turning off the camera view (or the
+plugin) gives the screens their plain frame back. Virtual Displays turns those pictures so the seat's up is up, and the
+crosshair and gun marks are placed on the turned picture. Without Virtual Displays nothing changes.
+
+## Settings
+
+Pulsar's **Config** button, or **Ctrl+Alt+O** in game. Saved to `%AppData%\SpaceEngineers\Storage\ProtogenCameraOverlays.ini`.
+
+- Switches for each of the three pictures.
+- **Follow the System Map**: takes the theme, the overlay style picked for it and the overlay colours from the SDX2
+  System Map plugin's settings (`SDX2_SystemMap.ini`, read only). Without that file, or with this off, the theme chosen
+  here is used (Protogen by default).
+- A style of marks per picture: the theme's own, or any of Tachi nested lock, Tachi side arcs, UNN plot ring, Belter
+  mark box, Belter scrap reticle, Protogen hex lock, Protogen lock ring, OPA contact box, Tynan, Classic corners, Classic rulers.
+  **Tynan** is the OPA Tynan's camera HUD: a gold notched frame with the camera's name on a plate at the bottom,
+  numbered tabs down both sides, a grey tracking box, an orange triangle in the middle (bright with a lock), status
+  pills and a small wave panel. It keeps its own gold, blue and orange whatever the theme. Preview:
+  [previews/tynan.png](previews/tynan.png).
+- Screen noise, opacity, how often LCD overlays are repainted (2 to 20 a second), and whether to show the range.
+- The crosshair: on or off, its style (the theme's own or another theme's), the railgun tie-in, and live gun state.
+- Zoom and gun details (on cameras).
+- Targeting readout (in the target window), and letters under the weapon icons.
+
+### One LCD on its own
+
+Add a line to the LCD's Custom Data, beside the camera name Camera LCD reads:
+
+```
+overlay = off
+overlay = ProtoHex
+overlay theme = Tachi
+```
+
+`overlay` takes a style name (as listed above, or its short name such as `TachiArcs`), a theme or faction word
+(`mcrn`, `belter`, `opa`...) for that theme's own style, or `off`.
+
+## Building
+
+```powershell
+dotnet build ClientPlugin\ProtogenCameraOverlays.csproj -c Release
+```
+
+```powershell
+dotnet run --project Tests -c Release -- previews
+```
+
+```powershell
+.\Deploy-LocalDev.ps1
+```
+
+The first builds both the .NET Framework 4.8 (Pulsar Legacy) and .NET 10 (Pulsar Interim) plugin. The second runs the
+offline checks and renders the previews. The third copies the Interim build to Pulsar's `Local` folder; then tick
+**Protogen Systems Camera Overlays** in Pulsar's plugin list and restart the game.
+
+## Layout
+
+- `Core/` has no game references: the overlay drawing (`DestOverlay.cs`) and themes (`MapTheme.cs`), copied from the
+  SDX2 System Map so this plugin stands alone, plus the settings.
+- `ClientPlugin/` is the plugin: `ScreenFeeds.cs` (camera view, Target View), `LcdFeeds.cs` (Camera LCD),
+  `Links.cs` (finding the two other plugins), `Guns.cs` (forward cameras and railguns), `WcLink.cs` (WeaponCore's
+  mod API), `Targeting.cs` (fire control settings and the painted point), `SettingsScreen.cs`.
+- `Tests/` is the offline check and preview renderer.
+
+## Disclaimer
+
+Protogen Systems is an unofficial fan project. I made these plugins for my own personal use on the Sigma Draconis
+Expanse 2 server; they are free, and anyone is welcome to use and enjoy them. The name is a nod to *The Expanse*.
+This project is not affiliated with, endorsed by or sponsored by the creators or rights holders of *The Expanse*,
+Keen Software House (Space Engineers), or the Sigma Draconis server. All trademarks belong to their respective owners.

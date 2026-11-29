@@ -1,0 +1,96 @@
+using System;
+using System.Diagnostics;
+using Sandbox.Game.Entities;
+using Sandbox.Game.World;
+using Sandbox.Graphics;
+using VRageMath;
+
+namespace ProtogenCameraOverlays;
+
+/// <summary>
+/// The two overlays drawn on the screen itself with the game's sprites: over a camera block's full-screen view, and over
+/// the Target View plugin's window (which that plugin has already drawn into the picture by then).
+/// </summary>
+internal static class ScreenFeeds
+{
+    private static readonly GameCanvas canvas = new GameCanvas();
+
+    /// <summary>From the game screen's Draw (main thread).</summary>
+    public static void Draw()
+    {
+        var s = Plugin.Settings;
+        if (!s.Enabled || MySession.Static == null) return;
+        var full = MyGuiManager.GetFullscreenRectangle();
+        if (full.Width < 64 || full.Height < 64) return;
+        try
+        {
+            if (s.CameraView) CameraView(s, full.Width, full.Height);
+            if (s.TargetView) TargetView(s, full.Width, full.Height);
+        }
+        finally { canvas.EndClips(); }
+    }
+
+    /// <summary>The marks sit inside the screen's edge, clear of the game's own HUD in the corners.</summary>
+    public static Box CameraBox(float w, float h) => new Box(w * 0.14f, h * 0.1f, w * 0.72f, h * 0.74f);
+
+    /// <summary>The size of the marks on a full screen: finer than on a small window.</summary>
+    public static float CameraUnit(float h) => Math.Max(1f, h / 460f);
+
+    private static void CameraView(OverlaySettings s, float w, float h)
+    {
+        if (!(MySession.Static.CameraController is MyCameraBlock cam)) return;
+        var look = s.Resolve(Feed.Camera, Plugin.Map);
+        var world = cam.WorldMatrix;
+        float fov = MySector.MainCamera?.FieldOfView ?? Links.FovOf(cam);
+        if (look.Style != FeedOverlay.None)
+        {
+            bool contact = Links.LooksAtTarget(world.Translation, world.Forward, fov, out double dist);
+            if (!s.ShowRange) dist = double.NaN;
+            DestOverlay.Draw(canvas, CameraBox(w, h), look.Style, look.Theme, CameraUnit(h), Name(cam), dist, contact, look.Noise, Plugin.Now, "CAM");
+        }
+        if (s.Crosshair && Guns.Crosshair(cam, Plugin.Now, s.Railguns, s.LiveGuns, fov, w / 2, h / 2, h, out var view))
+            Crosshair.Draw(canvas, look.Theme, s.CrosshairStyleFor(look.Theme), CameraUnit(h), view, new Box(0, 0, w, h));
+        if (s.CameraDetails)
+            CameraInfo.Draw(canvas, CameraBox(w, h), look.Theme, CameraUnit(h), Guns.Details(cam, Plugin.Now, fov, s.Railguns, s.LiveGuns));
+        if (s.ReadyPopup) ReadyPopup.Draw(canvas, CameraBox(w, h), look.Theme, CameraUnit(h), Targeting.Popup(cam.CubeGrid, Plugin.Now), w / 2, h / 2);
+    }
+
+    private static void TargetView(OverlaySettings s, float w, float h)
+    {
+        var shot = Links.Shot;
+        if (shot == null || shot.ScreenW <= 0 || shot.ScreenH <= 0) return;
+        // only while Target View is drawing: its last picture is a few frames old at most
+        if ((Stopwatch.GetTimestamp() - shot.Tick) > Stopwatch.Frequency / 4) return;
+        var look = s.Resolve(Feed.Target, Plugin.Map);
+        if (look.Style == FeedOverlay.None) return;
+        float kx = w / shot.ScreenW, ky = h / shot.ScreenH;
+        int b = Links.TargetBorder(Plugin.Now);
+        var box = new Box((shot.X + b) * kx, (shot.Y + b) * ky, (shot.W - 2 * b) * kx, (shot.H - 2 * b) * ky);
+        if (box.W < 48 || box.H < 48) return;
+
+        double dist = double.NaN;
+        if (s.ShowRange)
+        {
+            var target = Links.LockedTarget();
+            var own = MySession.Static.ControlledEntity?.Entity;
+            if (target?.PositionComp != null && own?.PositionComp != null)
+                dist = Vector3D.Distance(own.PositionComp.WorldVolume.Center, target.PositionComp.WorldVolume.Center);
+        }
+        canvas.PushClip(box.X, box.Y, box.W, box.H);
+        float unit = Math.Max(1f, box.H / 220f);
+        DestOverlay.Draw(canvas, box, look.Style, look.Theme, unit, "TARGET", dist, true, look.Noise, Plugin.Now, "TGT");
+        var info = s.FireControl ? Targeting.Read(Plugin.Now, shot, kx, ky, box) : default(TargetInfo);
+        if (info.Weapons > 0) TargetInfo.Draw(canvas, box, look.Theme, unit, info);
+        if (s.ReadyPopup) ReadyPopup.Draw(canvas, box, look.Theme, unit, Targeting.Popup((MySession.Static.ControlledEntity?.Entity as MyCubeBlock)?.CubeGrid, Plugin.Now));
+        canvas.PopClip();
+        // a weapon each, under the window's own border
+        if (info.Weapons > 0) TargetInfo.DrawIcons(canvas, shot.X * kx, (shot.Y + shot.H) * ky + 2 * unit, shot.W * kx, unit, info, s.IconText, s.IconStyle);
+    }
+
+    /// <summary>A camera's name as its owner set it (never empty).</summary>
+    public static string Name(MyCameraBlock cam)
+    {
+        string n = cam?.CustomName?.ToString();
+        return string.IsNullOrWhiteSpace(n) ? "CAMERA" : n.Trim();
+    }
+}

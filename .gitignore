@@ -1,0 +1,15 @@
+bin/
+obj/
+artifacts/
+*.user
+Krafs.Publicizer.*.log
+
+# only the previews the README links; others can contain other authors' block icons
+previews/*
+!previews/styles.png
+!previews/crosshairs.png
+!previews/tynan.png
+
+# local test-range notes and builder (they hold personal paths)
+TEST-WORLD.md
+Tools/build-test-world.py
