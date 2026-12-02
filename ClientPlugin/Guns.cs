@@ -155,21 +155,6 @@ internal static class Guns
     /// firing the camera's way are tied in: their window, and where their line lands at the locked target's range. With
     /// <paramref name="live"/> WeaponCore's state for those guns is added: how many are ready, and where they really aim.
     /// </summary>
-    /// <summary>
-    /// Whether a camera is mounted to look the way the ship flies (its seat's forward or a fixed railgun's line), by how
-    /// the block sits in its grid, so a camera panned off its line by the Camera Panning mod still counts.
-    /// </summary>
-    public static bool FacesForward(MyCameraBlock cam, double now)
-    {
-        var grid = cam?.CubeGrid;
-        if (grid == null || grid.MarkedForClose) return false;
-        var info = Look(grid, now);
-        Vector3 mount = Base6Directions.GetVector(cam.Orientation.Forward);
-        if (info.HasSeat && Vector3.Dot(info.SeatForward, mount) >= Aligned) return true;
-        foreach (var gun in info.GunForward) if (Vector3.Dot(gun, mount) >= Aligned) return true;
-        return false;
-    }
-
     public static bool Crosshair(MyCameraBlock cam, double now, bool railguns, bool live, float fov, float cx, float cy, float h, out CrosshairView view, MatrixD? picture = null)
     {
         view = new CrosshairView { X = cx, Y = cy, GunX = cx, GunY = cy };

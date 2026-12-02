@@ -81,6 +81,7 @@ public class Plugin : IPlugin
             inSession = true;
             PanLink.Update(harmony, Now);
             PanLink.HandleZoom();
+            PanLink.HoldStraight();
             CheckHotkey();
             LcdFeeds.Update(Now);
         }

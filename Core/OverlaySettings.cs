@@ -58,8 +58,6 @@ public sealed class OverlaySettings
     public bool CameraDetails = true;
     /// <summary>A notice over the camera, Camera LCD and target window pictures when a railgun becomes ready to fire.</summary>
     public bool ReadyPopup = true;
-    /// <summary>Hold cameras that face the way the ship flies straight ahead: no panning with the Camera Panning mod.</summary>
-    public bool LockForward;
     /// <summary>In the target window: the ship's weapons' fire control mode and subsystem, and the painted point.</summary>
     public bool FireControl = true;
     /// <summary>Under each weapon icon below the target window: its state in a few letters.</summary>
@@ -159,7 +157,6 @@ public sealed class OverlaySettings
                 case "LiveGuns": s.LiveGuns = B(v, true); break;
                 case "CameraDetails": s.CameraDetails = B(v, true); break;
                 case "ReadyPopup": s.ReadyPopup = B(v, true); break;
-                case "LockForward": s.LockForward = B(v, false); break;
                 case "FireControl": s.FireControl = B(v, true); break;
                 case "IconText": s.IconText = B(v, false); break;
                 case "IconShapes": if (B(v, false) && s.IconStyle == 0) s.IconStyle = 1; break;   // the setting's older form
@@ -183,7 +180,7 @@ public sealed class OverlaySettings
         L("FollowMap", FollowMap); L("Theme", Theme);
         L("CameraOverlay", CameraOverlay); L("LcdOverlay", LcdOverlay); L("TargetOverlay", TargetOverlay);
         L("Noise", Noise); L("Opacity", Opacity); L("LcdFps", LcdFps); L("ShowRange", ShowRange);
-        L("Crosshair", Crosshair); L("CrosshairStyle", CrosshairStyle); L("Railguns", Railguns); L("LiveGuns", LiveGuns); L("CameraDetails", CameraDetails); L("ReadyPopup", ReadyPopup); L("LockForward", LockForward); L("FireControl", FireControl); L("IconText", IconText); L("IconStyle", IconStyle);
+        L("Crosshair", Crosshair); L("CrosshairStyle", CrosshairStyle); L("Railguns", Railguns); L("LiveGuns", LiveGuns); L("CameraDetails", CameraDetails); L("ReadyPopup", ReadyPopup); L("FireControl", FireControl); L("IconText", IconText); L("IconStyle", IconStyle);
         return sb.ToString();
     }
 

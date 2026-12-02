@@ -89,8 +89,6 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         Section("CROSSHAIR");
         Check("Forward cameras", "A crosshair in the middle of cameras that look the way the ship flies (its seat's forward, or its fixed railguns' line).",
             s.Crosshair, v => s.Crosshair = v);
-        Check("Lock forward cameras", "Hold cameras that look the way the ship flies straight ahead: the Camera Panning mod can't pan them, and a pan already made is undone. Other cameras still pan.",
-            s.LockForward, v => s.LockForward = v);
         var cross = new List<string> { "Theme's own" };
         foreach (var t in MapTheme.All) cross.Add(t.Name);
         int crossSel = string.Equals(s.CrosshairStyle, OverlaySettings.OwnStyle, StringComparison.OrdinalIgnoreCase) ? 0 : Array.IndexOf(MapTheme.All, MapTheme.Find(s.CrosshairStyle)) + 1;
@@ -193,6 +191,9 @@ internal sealed class SettingsScreen : MyGuiScreenBase
             }
             catch (Exception e) { preview = null; Plugin.LogThrottled("settings preview failed: " + e.Message); }
             finally { previewCanvas.EndClips(); }
+            // the preview is drawn over the controls, so an open dropdown's list is drawn again on top of it
+            foreach (var c in Controls)
+                if (c is MyGuiControlCombobox combo && combo.IsOpen) combo.Draw(m_transitionAlpha, m_transitionAlpha);
         }
         return true;
     }

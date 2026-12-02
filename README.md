@@ -90,9 +90,12 @@ its `RAIL xN` label goes with it; these lines stay.
 **Camera Panning mod (on SDX2).** That mod pins each camera's zoom limits to the view it wants and moves them only for
 the mouse wheel, so the game's controller zoom did nothing. While a controller's zoom in or out is held, the plugin
 moves the mod's zoom the way the wheel does, smoothly; the zoom readout measures from the mod's stored widest view.
-With **Lock forward cameras** on, cameras that look the way the ship flies (by how the block is mounted) are held
-straight ahead: the mod's panning is skipped for them and a pan already made is undone. Other cameras still pan.
 Without the mod, the game's own zoom is left alone.
+
+**Camera panning.** Whether a camera can pan (Alt + mouse in newer game builds) is set on each camera block in the
+terminal: untick "Enable panning" on cameras that should stay pointed straight ahead. The Camera Panning mod doesn't
+read that checkbox, so the plugin makes it obey: a camera with panning unticked can't be panned with the mod either,
+and a pan already made goes back to straight ahead.
 
 ## Targeting in the target window
 
@@ -176,7 +179,8 @@ crosshair and gun marks are placed on the turned picture. Its *CAM - Target came
 
 ## Settings
 
-Pulsar's **Config** button, or **Ctrl+Alt+O** in game. Saved to `%AppData%\SpaceEngineers\Storage\ProtogenCameraOverlays.ini`.
+Pulsar's **Config** button, or **Ctrl+Alt+O** in game. Saved to `ProtogenCameraOverlays.ini` in the game's user data folder, under `Storage`
+(normally `%AppData%\SpaceEngineers\Storage`).
 
 - Switches for each of the three pictures.
 - **Follow the System Map**: takes the theme, the overlay style picked for it and the overlay colours from the SDX2

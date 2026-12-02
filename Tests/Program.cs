@@ -57,7 +57,6 @@ internal static class Program
             && new ReadyPopup { Text = "X", Age = 1 }.Showing && !new ReadyPopup { Text = "X", Age = 3 }.Showing && !new ReadyPopup { Age = 1 }.Showing, "ready notice shows for a moment and fades");
         var rp = OverlaySettings.Parse(new OverlaySettings { ReadyPopup = false }.Serialize());
         Check(!rp.ReadyPopup && new OverlaySettings().ReadyPopup, "ready notice setting round trip, on by default");
-        Check(OverlaySettings.Parse(new OverlaySettings { LockForward = true }.Serialize()).LockForward && !new OverlaySettings().LockForward, "forward camera lock round trip, off by default");
         Crosshairs();
         CrossSheet(Path.Combine(dir, "crosshairs.png"));
         Console.WriteLine(passed + " checks passed, " + failed + " failed. Previews in " + Path.GetFullPath(dir));
