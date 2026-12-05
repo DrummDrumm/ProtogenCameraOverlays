@@ -38,6 +38,7 @@ internal static class PanLink
     private static MethodInfo mUpdateZoom, mRotate, patchedRotate;
     /// <summary>The game's "Enable panning" on camera blocks (newer builds), or null.</summary>
     private static readonly MethodInfo mCanPan = AccessTools.PropertyGetter(typeof(MyCameraBlock), "EnablePanning");
+    private static readonly Func<MyCameraBlock, bool> canPan = mCanPan == null ? null : AccessTools.MethodDelegate<Func<MyCameraBlock, bool>>(mCanPan);
     /// <summary>The world has finished loading and its mod scripts were searched: no further look this world.</summary>
     private static bool lookedWhenReady;
 
@@ -77,7 +78,7 @@ internal static class PanLink
                 mRotate = client.GetMethod("RotateCamera", all, null, new[] { typeof(float), typeof(float), typeof(float), typeof(bool) }, null);
                 if (fClient == null) { Plugin.LogThrottled("Camera Panning found but not as expected; zoom left alone"); return; }
                 blockType = block; clientType = client;
-                bool obeys = mCanPan != null && harmony != null && mRotate != null && fBlock != null && fPitch != null && fYaw != null && fRoll != null;
+                bool obeys = canPan != null && harmony != null && mRotate != null && fBlock != null && fPitch != null && fYaw != null && fRoll != null;
                 if (obeys && mRotate != patchedRotate)
                 {
                     harmony.Patch(mRotate, prefix: new HarmonyMethod(typeof(PanLink), nameof(RotatePrefix)));
@@ -91,22 +92,22 @@ internal static class PanLink
     }
 
     /// <summary>False for a camera whose "Enable panning" is unticked in the terminal.</summary>
-    private static bool CanPan(MyCameraBlock cam) => mCanPan == null || cam == null || (bool)mCanPan.Invoke(cam, null);
+    private static bool CanPan(MyCameraBlock cam) => canPan == null || cam == null || canPan(cam);
 
     /// <summary>
     /// The mod's rotate (pitch, yaw and roll are taken off its current angles). For a camera that may not pan, the
     /// change is made exactly the current angles, so it lands straight ahead; once there nothing moves, and no sound.
+    /// A forced call (the mod's own, on entering the camera, which applies its view offset) still goes through.
     /// </summary>
-    private static bool RotatePrefix(object __instance, ref float pitchMod, ref float yawMod, ref float rollMod, ref bool forceRecalculate, ref bool __result)
+    private static bool RotatePrefix(object __instance, ref float pitchMod, ref float yawMod, ref float rollMod, ref bool forceRecalculate)
     {
         try
         {
             if (CanPan(fBlock.GetValue(__instance) as MyCameraBlock)) return true;
             float p = (float)fPitch.GetValue(__instance), y = (float)fYaw.GetValue(__instance), r = (float)fRoll.GetValue(__instance);
-            if (p == 0 && y == 0 && r == 0) { __result = false; return false; }
             pitchMod = p; yawMod = y; rollMod = r;
-            forceRecalculate = true;   // straighten quietly (a forced turn plays no sound)
-            return true;
+            forceRecalculate |= p != 0 || y != 0 || r != 0;   // straighten quietly (a forced turn plays no sound)
+            return true;   // at 0 and not forced, the mod changes nothing and plays nothing
         }
         catch (Exception e) { Plugin.LogThrottled("panning check failed: " + e.Message); return true; }
     }
