@@ -48,10 +48,14 @@ internal static class ScreenFeeds
             if (!s.ShowRange) dist = double.NaN;
             DestOverlay.Draw(canvas, CameraBox(w, h), look.Style, look.Theme, CameraUnit(h), Name(cam), dist, contact, look.Noise, Plugin.Now, "CAM");
         }
+        var details = s.CameraDetails ? Guns.Details(cam, Plugin.Now, fov, s.Railguns, s.LiveGuns) : default;
         if (s.Crosshair && Guns.Crosshair(cam, Plugin.Now, s.Railguns, s.LiveGuns, fov, w / 2, h / 2, h, out var view))
+        {
+            view.LabelFloor = CameraInfo.Top(CameraBox(w, h), CameraUnit(h), details);   // the window's label stays clear of the details
             Crosshair.Draw(canvas, look.Theme, s.CrosshairStyleFor(look.Theme), CameraUnit(h), view, new Box(0, 0, w, h));
+        }
         if (s.CameraDetails)
-            CameraInfo.Draw(canvas, CameraBox(w, h), look.Theme, CameraUnit(h), Guns.Details(cam, Plugin.Now, fov, s.Railguns, s.LiveGuns));
+            CameraInfo.Draw(canvas, CameraBox(w, h), look.Theme, CameraUnit(h), details);
         if (s.ReadyPopup) ReadyPopup.Draw(canvas, CameraBox(w, h), look.Theme, CameraUnit(h), Targeting.Popup(cam.CubeGrid, Plugin.Now), w / 2, h / 2);
     }
 

@@ -201,7 +201,12 @@ internal static class LcdFeeds
         painter.PushClip(job.Box.X, job.Box.Y, job.Box.W, job.Box.H);
         if (job.Look.Style != FeedOverlay.None)
             DestOverlay.Draw(painter, job.Box, job.Look.Style, job.Look.Theme, job.Unit, job.Name, job.Dist, job.Contact, job.Look.Noise, job.Time, "CAM");
-        if (job.Cross) Crosshair.Draw(painter, job.Look.Theme, job.CrossStyle, job.Unit, job.View, job.Box);
+        if (job.Cross)
+        {
+            var view = job.View;
+            view.LabelFloor = CameraInfo.Top(job.Box, job.Unit, job.Info);   // the window's label stays clear of the details
+            Crosshair.Draw(painter, job.Look.Theme, job.CrossStyle, job.Unit, view, job.Box);
+        }
         CameraInfo.Draw(painter, job.Box, job.Look.Theme, job.Unit, job.Info);
         ReadyPopup.Draw(painter, job.Box, job.Look.Theme, job.Unit, job.Popup, job.Cross ? job.View.X : float.NaN, job.Cross ? job.View.Y : float.NaN);
         painter.PopClip();

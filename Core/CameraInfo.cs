@@ -54,6 +54,16 @@ public struct CameraInfo
     }
 
     /// <summary>Draws the lines in the lower left of the picture's box, the zoom on top. u: the overlay's unit.</summary>
+    /// <summary>The top of the details' backing in the box (the box's bottom when there is nothing to show).</summary>
+    public static float Top(Box box, float u, CameraInfo v)
+    {
+        if (!v.Any) return box.Bottom;
+        float t = 8 * u, step = t + 3 * u;
+        int guns = v.Guns == null ? 0 : Math.Min(v.GunCount, v.Guns.Length);
+        int rows = guns + (ZoomText(v.Zoom).Length > 0 ? 1 : 0);
+        return box.Bottom - 16 * u - (rows * step + 3 * u);
+    }
+
     public static void Draw(IMapCanvas c, Box box, MapTheme th, float u, CameraInfo v)
     {
         if (!v.Any) return;
@@ -66,7 +76,7 @@ public struct CameraInfo
         for (int i = 0; i < guns; i++) longest = Math.Max(longest, (v.Guns[i] ?? "").Length);
         // a dark backing so the words read over any picture, up from the box's bottom edge
         float bw = Math.Min(box.W - 20 * u, longest * t * 0.55f + 10 * u), bh = rows * step + 3 * u;
-        float x = box.X + 10 * u, y = box.Bottom - 16 * u - bh;
+        float x = box.X + 10 * u, y = Top(box, u, v);
         c.Rect(x, y, bw, bh, new MapColor(0, 0, 0, 140));
         c.Line(x, y, x, y + bh, w, line.WithAlpha(0.6f));
         float ty = y + 2.5f * u;

@@ -34,6 +34,8 @@ public struct CrosshairView
     public float ArcW, ArcH;
     /// <summary>The locked target is inside that window and in reach.</summary>
     public bool InArc;
+    /// <summary>The lowest the window's label may reach (the top of the camera's details in the corner); 0: the picture's bottom.</summary>
+    public float LabelFloor;
     /// <summary>WeaponCore's state for the guns is known (the fields below).</summary>
     public bool Live;
     /// <summary>How many of the guns WeaponCore answered for, and how many of those are ready to fire.</summary>
@@ -124,7 +126,11 @@ public static class Crosshair
         if (fits)
         {
             PanelStyle.Brackets(c, win, Math.Min(14 * u, v.ArcW * 0.3f), w, col);
-            c.Text(v.Label(), win.X + 3 * u, win.Bottom + 2 * u, t, v.InArc && !down ? trim : text.WithAlpha(0.7f));
+            // under the window, or over it when under would run into the details in the corner (or off the picture)
+            float floor = v.LabelFloor > 0 ? Math.Min(v.LabelFloor, clip.Bottom) : clip.Bottom;
+            float ly = win.Bottom + 2 * u;
+            if (ly + t > floor && win.Y - 2 * u - t >= clip.Y) ly = win.Y - 2 * u - t;
+            c.Text(v.Label(), win.X + 3 * u, ly, t, v.InArc && !down ? trim : text.WithAlpha(0.7f));
         }
         // a small diamond where the barrels really point (WeaponCore), else where the guns' own line lands: apart from
         // the crosshair when a gun steers, or at close range

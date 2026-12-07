@@ -15,7 +15,10 @@ namespace ProtogenCameraOverlays;
 /// </summary>
 internal sealed class SettingsScreen : MyGuiScreenBase
 {
-    private const float RowH = 0.039f, W = 0.86f, H = 0.97f, SliderW = 0.15f;
+    private const float W = 0.86f, H = 0.97f, SliderW = 0.15f;
+    /// <summary>The same gap under every row; the height each kind of control is drawn at (a checkbox's own Size is
+    /// taller than the box it draws, so the drawn heights are used).</summary>
+    private const float Gap = 0.006f, ComboH = 0.035f, CheckH = 0.033f;
     private const float MinBack = 0.96f;
     private static readonly Vector4 Tint = new Vector4(0.02f, 0.03f, 0.05f, 0.82f);
     private static SettingsScreen open;
@@ -23,6 +26,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     /// <summary>The picture previewed (kept while the game runs).</summary>
     private static Feed previewFeed = Feed.Camera;
     private int columnStart;
+    /// <summary>y: the top of the next row.</summary>
     private float columnTop, y, labelX, controlX;
     private Vector3? preview; // x, y (from the window's middle) and width
 
@@ -174,9 +178,12 @@ internal sealed class SettingsScreen : MyGuiScreenBase
                     float bu = Math.Max(1f, box.H / 220f), cx = box.X + box.W / 2, cy = box.Y + box.H / 2;
                     var view = new CrosshairView { X = cx, Y = cy, GunX = cx + 3 * bu, GunY = cy + 5 * bu };
                     if (Plugin.Settings.Railguns) { view.Guns = 2; view.ArcW = view.ArcH = box.H * 0.3f; view.InArc = true; if (Plugin.Settings.LiveGuns) { view.Live = true; view.Known = 2; view.Ready = 1; view.Tracking = true; view.States = CrosshairView.With(CrosshairView.With(0, 0, GunState.Ready), 1, GunState.Loading); view.AimX = cx + 14 * bu; view.AimY = cy - 9 * bu; } }
+                    var details = Plugin.Settings.CameraDetails
+                        ? new CameraInfo { Zoom = 2.5f, GunCount = Plugin.Settings.Railguns ? 2 : 0, Guns = new[] { "RAIL 1   RDY   TRACK   AUTO   SUB ANY", "RAIL 2   LOADING   AUTO   SUB ANY" } }
+                        : default;
+                    view.LabelFloor = CameraInfo.Top(box, bu, details);   // the window's label stays clear of the details
                     Crosshair.Draw(previewCanvas, look.Theme, Plugin.Settings.CrosshairStyleFor(look.Theme), bu, view, box);
-                    if (Plugin.Settings.CameraDetails)
-                        CameraInfo.Draw(previewCanvas, box, look.Theme, bu, new CameraInfo { Zoom = 2.5f, GunCount = Plugin.Settings.Railguns ? 2 : 0, Guns = new[] { "RAIL 1   RDY   TRACK   AUTO   SUB ANY", "RAIL 2   LOADING   AUTO   SUB ANY" } });
+                    if (Plugin.Settings.CameraDetails) CameraInfo.Draw(previewCanvas, box, look.Theme, bu, details);
                 }
                 if (!cam && Plugin.Settings.FireControl && look.Style != FeedOverlay.None)
                     TargetInfo.Draw(previewCanvas, box, look.Theme, Math.Max(1f, box.H / 220f), new TargetInfo
@@ -205,57 +212,63 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     /// <summary>A dark panel behind the column just laid out, so its text reads on a bright screen.</summary>
     private void EndColumn()
     {
-        float x0 = labelX - 0.012f, x1 = controlX + SliderW + 0.085f, y0 = columnTop - 0.012f, y1 = y - RowH * 0.35f;
+        float x0 = labelX - 0.012f, x1 = controlX + SliderW + 0.085f, y0 = columnTop - 0.012f, y1 = y - Gap + 0.008f;
         Controls.Add(new MyGuiControlPanel(new Vector2(x0, y0), new Vector2(x1 - x0, y1 - y0), Tint, MyGuiConstants.BLANK_TEXTURE,
             originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP), columnStart);
     }
 
     private void Section(string title)
     {
-        y += 0.012f;
-        Controls.Add(new MyGuiControlLabel(new Vector2(labelX, y), text: title, textScale: 0.75f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER)
+        y += 0.004f;
+        Controls.Add(new MyGuiControlLabel(new Vector2(labelX, y + 0.012f), text: title, textScale: 0.75f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER)
             { ColorMask = new Vector4(1f, 0.75f, 0.35f, 1) });
         var sep = new MyGuiControlSeparatorList();
-        sep.AddHorizontal(new Vector2(labelX, y + 0.018f), controlX + SliderW + 0.07f - labelX);
+        sep.AddHorizontal(new Vector2(labelX, y + 0.030f), controlX + SliderW + 0.07f - labelX);
         Controls.Add(sep);
-        y += RowH * 0.8f;
+        y += 0.030f + Gap + 0.002f;
     }
 
-    private void Label(string text, string tip)
+    /// <summary>Lays out a row as tall as its control: the control and its label centred in it, then the gap.</summary>
+    private void Row(string text, string tip, MyGuiControlBase control, float h)
     {
-        var l = new MyGuiControlLabel(new Vector2(labelX + 0.01f, y), text: text, textScale: 0.75f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
+        float mid = y + h / 2;
+        Label(text, tip, mid);
+        control.Position = new Vector2(controlX, mid);
+        Controls.Add(control);
+        y += h + Gap;
+    }
+
+    private void Label(string text, string tip, float mid)
+    {
+        var l = new MyGuiControlLabel(new Vector2(labelX + 0.01f, mid), text: text, textScale: 0.75f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
         if (tip != null) l.SetToolTip(tip);
         Controls.Add(l);
     }
 
     private void Check(string text, string tip, bool value, Action<bool> set)
     {
-        Label(text, tip);
-        var c = new MyGuiControlCheckbox(new Vector2(controlX, y), toolTip: tip, isChecked: value, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
+        var c = new MyGuiControlCheckbox(Vector2.Zero, toolTip: tip, isChecked: value, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
         c.IsCheckedChanged += cb => { try { set(cb.IsChecked); } catch (Exception e) { Plugin.LogThrottled("setting failed: " + e.Message); } };
-        Controls.Add(c);
-        y += RowH;
+        Row(text, tip, c, CheckH);
     }
 
     private void Slider(string text, float value, float min, float max, Action<float> set, Func<float, string> show, string tip = null)
     {
-        Label(text, tip);
-        var sl = new MyGuiControlSlider(new Vector2(controlX, y), min, max, SliderW, value, toolTip: tip, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
+        var sl = new MyGuiControlSlider(Vector2.Zero, min, max, SliderW, value, toolTip: tip, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
         sl.Value = value;
-        var v = new MyGuiControlLabel(new Vector2(controlX + SliderW + 0.01f, y), text: show(value), textScale: 0.75f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
+        const float h = ComboH;
+        var v = new MyGuiControlLabel(new Vector2(controlX + SliderW + 0.01f, y + h / 2), text: show(value), textScale: 0.75f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
         sl.ValueChanged += x => { v.Text = show(x.Value); try { set(x.Value); } catch (Exception e) { Plugin.LogThrottled("setting failed: " + e.Message); } };
-        Controls.Add(sl); Controls.Add(v);
-        y += RowH;
+        Controls.Add(v);
+        Row(text, tip, sl, h);
     }
 
     private void Combo(string text, string tip, IList<string> items, int selected, Action<int> set)
     {
-        Label(text, tip);
-        var c = new MyGuiControlCombobox(new Vector2(controlX, y), new Vector2(SliderW + 0.06f, 0.04f), toolTip: tip, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
+        var c = new MyGuiControlCombobox(Vector2.Zero, new Vector2(SliderW + 0.06f, ComboH), toolTip: tip, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
         for (int i = 0; i < items.Count; i++) c.AddItem(i, items[i], sort: false);
         c.SelectItemByKey(selected, sendEvent: false);
         c.ItemSelected += () => { try { set((int)c.GetSelectedKey()); } catch (Exception e) { Plugin.LogThrottled("setting failed: " + e.Message); } };
-        Controls.Add(c);
-        y += RowH;
+        Row(text, tip, c, ComboH);
     }
 }

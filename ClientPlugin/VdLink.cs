@@ -64,10 +64,14 @@ internal static class VdLink
                 DestOverlay.Draw(canvas, box, look.Style, look.Theme, unit, string.IsNullOrWhiteSpace(caption) ? ScreenFeeds.Name(cam) : caption,
                                  dist, contact, look.Noise, now, "CAM");
             }
+            var details = s.CameraDetails ? Guns.Details(cam, now, fov, s.Railguns, s.LiveGuns) : default;
             if (s.Crosshair && Guns.Crosshair(cam, now, s.Railguns, s.LiveGuns, fov, box.X + box.W / 2, box.Y + box.H / 2, box.H, out var view, world))
+            {
+                view.LabelFloor = CameraInfo.Top(box, unit, details);   // the window's label stays clear of the details
                 Crosshair.Draw(canvas, look.Theme, s.CrosshairStyleFor(look.Theme), unit, view, box);
+            }
             if (s.CameraDetails)
-                CameraInfo.Draw(canvas, box, look.Theme, unit, Guns.Details(cam, now, fov, s.Railguns, s.LiveGuns));
+                CameraInfo.Draw(canvas, box, look.Theme, unit, details);
         }
         finally { canvas.EndClips(); }
         return true;
