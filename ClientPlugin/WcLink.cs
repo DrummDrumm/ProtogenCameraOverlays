@@ -4,6 +4,7 @@ using Sandbox.Game.World;
 using Sandbox.ModAPI;
 using VRage;
 using VRage.Game.Entity;
+using VRage.Game.ModAPI;
 using VRageMath;
 
 namespace ProtogenCameraOverlays;
@@ -22,6 +23,8 @@ internal static class WcLink
     private static readonly Action<object> handler = OnMessage;
     private static MySession session;
     private static bool registered;
+    // MyAPIGateway.Utilities is cleared when a world closes, before Unload runs here: unregister on the one we used
+    private static IMyUtilities registeredOn;
     private static int tries;
     private static double next;
 
@@ -42,7 +45,7 @@ internal static class WcLink
         if (util == null) return;
         try
         {
-            if (!registered) { util.RegisterMessageHandler(Channel, handler); registered = true; }
+            if (!registered) { util.RegisterMessageHandler(Channel, handler); registered = true; registeredOn = util; }
             tries++; next = now + 5;
             util.SendModMessage(Channel, "ApiEndpointRequest");
         }
@@ -52,8 +55,8 @@ internal static class WcLink
     public static void Unload()
     {
         if (registered)
-            try { MyAPIGateway.Utilities?.UnregisterMessageHandler(Channel, handler); } catch { }
-        registered = false; tries = 0; next = 0; session = null;
+            try { registeredOn?.UnregisterMessageHandler(Channel, handler); } catch { }
+        registered = false; registeredOn = null; tries = 0; next = 0; session = null;
         Clear();
     }
 
