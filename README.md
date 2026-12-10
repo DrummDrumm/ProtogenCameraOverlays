@@ -161,7 +161,17 @@ far for the letters to be read, the letters are left out.
 
 When you have painted a point on the target (Target View's painter key, or WeaponCore's own), a small bracketed
 crosshair marks that point in the window with `PAINT` and the name of the block there. It is bright while at least one
-weapon is in painter mode, dim otherwise.
+weapon is in painter mode, dim otherwise. **Painted point** picks the mark and the name, the name only (a dot marks the
+spot), or nothing. When the painted block is damaged past working the name reads `DISABLED`, and `DESTROYED` once it
+is gone.
+
+**Ammo bars.** Under each weapon icon, a bar for how full its magazine is: amber when a quarter or less is left, an
+amber outline while it reloads, red when empty. Give a weapon a short name over its icon (and in the camera's gun lines)
+with a line in its Custom Data: `overlay label = RG1` (up to 4 letters).
+
+**Railgun aim gauge.** Above the weapon icons, where the locked target sits against your fixed railguns' line as your
+seat sees it: brackets for the 5 degrees each way the guns steer on their own, `IN ARC` when the target is inside them
+and in reach, and a pointer at the edge when it is further off. For flying in third person.
 
 All of this is your own ship's settings and your own painted point. It does not show which block a weapon in auto mode
 has picked, and nothing about the target beyond the name of the block you pointed at. These settings aren't in
@@ -176,6 +186,12 @@ theme, the range to a locked target, the crosshair and the camera details, as se
 screen's caption is used for the name (*CAMS 2/3: CAM B* on a group screen). Turning off the camera view (or the
 plugin) gives the screens their plain frame back. Virtual Displays turns those pictures so the seat's up is up, and the
 crosshair and gun marks are placed on the turned picture. Its *CAM - Target camera* screen gets the target overlay too, with the weapon icons along the bottom of the picture. Without Virtual Displays nothing changes.
+
+## Nose marker in third person
+
+In a seat in third person, the game's crosshair isn't where the ship points. A marker (a ring with wings and a fin, in a
+theme's shape) shows where the ship's nose (the seat's forward) points. It doesn't show in first person, in camera views
+(the crosshair is there) or with the HUD hidden. Its style is set apart from the crosshair's.
 
 ## Settings
 
@@ -193,9 +209,18 @@ Pulsar's **Config** button, or **Ctrl+Alt+O** in game. Saved to `ProtogenCameraO
   pills and a small wave panel. It keeps its own gold, blue and orange whatever the theme. Preview:
   [previews/tynan.png](previews/tynan.png).
 - Screen noise, opacity, how often LCD overlays are repainted (2 to 20 a second), and whether to show the range.
-- The crosshair: on or off, its style (the theme's own or another theme's), the railgun tie-in, and live gun state.
+- **Crosshair** and **Nose marker**: off, the theme's own shape, or another theme's, each set on its own; the railgun
+  tie-in and live gun state.
 - Zoom and gun details (on cameras).
-- Targeting readout (in the target window), and letters under the weapon icons.
+- Targeting readout (in the target window), letters under the weapon icons, ammo bars, the railgun aim gauge and the
+  painted point.
+
+The preview stands for your whole screen. On **Camera view**, drag the camera frame (where the marks, gun lines and
+readouts sit) to move it, and its corner to resize it. On **Target View**, drag Target View's window the same way; that
+is saved in Target View's own settings, as if typed into its config. The Target View preview also outlines where other
+Protogen plugins' panels and the game's own HUD sit (blue and grey; dashed for ones that come and go), so you can keep
+them apart. Camera Overlays reports Target View's window and its own weapon icons and gun lines the same way to the
+other plugins, and Virtual Displays' HUD tab can move Target View's window too.
 
 ### One LCD on its own
 
@@ -234,7 +259,8 @@ offline checks and renders the previews. The third copies the Interim build to P
   SDX2 System Map so this plugin stands alone, plus the settings.
 - `ClientPlugin/` is the plugin: `ScreenFeeds.cs` (camera view, Target View), `LcdFeeds.cs` (Camera LCD),
   `Links.cs` (finding the two other plugins), `Guns.cs` (forward cameras and railguns), `WcLink.cs` (WeaponCore's
-  mod API), `Targeting.cs` (fire control settings and the painted point), `SettingsScreen.cs`.
+  mod API), `Targeting.cs` (fire control settings and the painted point), `SettingsScreen.cs`, `HudAreas.cs` (its part
+  in the shared HUD areas; `HudAreasApi.cs` and `HudAreasVanilla.cs` are copied from Virtual Displays).
 - `Tests/` is the offline check and preview renderer.
 
 ## Disclaimer

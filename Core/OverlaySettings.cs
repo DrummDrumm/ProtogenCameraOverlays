@@ -65,6 +65,34 @@ public sealed class OverlaySettings
     /// <summary>How the weapon icons below the target window are drawn: 0 plain shapes, 1 silhouettes of a railgun, a
     /// torpedo and a turret, 2 each weapon's own block icon from the game.</summary>
     public int IconStyle;
+    /// <summary>The painted point in the target window: 0 its mark and the block's name, 1 the name only (with a small
+    /// dot), 2 nothing.</summary>
+    public int PaintMark;
+    /// <summary>Under each weapon icon: a bar for how full its magazine is.</summary>
+    public bool AmmoBars = true;
+    /// <summary>In the target window: a gauge of where the target sits in the fixed railguns' steering window.</summary>
+    public bool RailGauge = true;
+    /// <summary>In third person in a seat: a marker where the ship's nose (the seat's forward) points.</summary>
+    public bool NoseMarker = true;
+    /// <summary>The nose marker's shape: the theme's own (OwnStyle) or a theme's name, set apart from the crosshair's.</summary>
+    public string NoseStyle = OwnStyle;
+    /// <summary>Where a camera's full-screen view draws its frame, gun lines and readouts: fractions of the display
+    /// (left, top, width, height). Moved and resized by dragging it in the settings preview.</summary>
+    public float CamX = DefCam[0], CamY = DefCam[1], CamW = DefCam[2], CamH = DefCam[3];
+    public static readonly float[] DefCam = { 0.14f, 0.1f, 0.72f, 0.74f };
+    /// <summary>The smallest the camera frame can be made (fraction of the display each way).</summary>
+    public const float MinCam = 0.2f;
+
+    /// <summary>Puts the camera frame at that rect (fractions), kept on the display and no smaller than <see cref="MinCam"/>.</summary>
+    public void SetCameraFrame(float x, float y, float w, float h)
+    {
+        if (float.IsNaN(x + y + w + h)) return;
+        CamW = Math.Max(MinCam, Math.Min(1f, w)); CamH = Math.Max(MinCam, Math.Min(1f, h));
+        CamX = Math.Max(0f, Math.Min(1f - CamW, x)); CamY = Math.Max(0f, Math.Min(1f - CamH, y));
+    }
+
+    /// <summary>The nose marker's style over a picture drawn in this theme (its own setting, apart from the crosshair's).</summary>
+    public ThemeStyle NoseStyleFor(MapTheme theme) => IsOwn(NoseStyle) ? (theme?.Style ?? ThemeStyle.Chart) : MapTheme.Find(NoseStyle).Style;
 
     /// <summary>The crosshair's style over a picture drawn in this theme.</summary>
     public ThemeStyle CrosshairStyleFor(MapTheme theme) => IsOwn(CrosshairStyle) ? (theme?.Style ?? ThemeStyle.Chart) : MapTheme.Find(CrosshairStyle).Style;
@@ -161,6 +189,20 @@ public sealed class OverlaySettings
                 case "IconText": s.IconText = B(v, false); break;
                 case "IconShapes": if (B(v, false) && s.IconStyle == 0) s.IconStyle = 1; break;   // the setting's older form
                 case "IconStyle": { int n; if (int.TryParse(v, out n)) s.IconStyle = Math.Max(0, Math.Min(2, n)); } break;
+                case "AmmoBars": s.AmmoBars = B(v, true); break;
+                case "RailGauge": s.RailGauge = B(v, true); break;
+                case "CameraFrame":
+                {
+                    var f4 = v.Split(',');
+                    float[] n4 = new float[4];
+                    bool ok = f4.Length == 4;
+                    for (int i = 0; ok && i < 4; i++) ok = float.TryParse(f4[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out n4[i]);
+                    if (ok) s.SetCameraFrame(n4[0], n4[1], n4[2], n4[3]);
+                }
+                break;
+                case "NoseMarker": s.NoseMarker = B(v, true); break;
+                case "NoseStyle": s.NoseStyle = MapTheme.Match(v)?.Name ?? OwnStyle; break;
+                case "PaintMark": { int n; if (int.TryParse(v, out n)) s.PaintMark = Math.Max(0, Math.Min(2, n)); } break;
             }
         }
         s.Opacity = Math.Max(0.3f, Math.Min(1f, float.IsNaN(s.Opacity) ? 1 : s.Opacity));
@@ -180,7 +222,8 @@ public sealed class OverlaySettings
         L("FollowMap", FollowMap); L("Theme", Theme);
         L("CameraOverlay", CameraOverlay); L("LcdOverlay", LcdOverlay); L("TargetOverlay", TargetOverlay);
         L("Noise", Noise); L("Opacity", Opacity); L("LcdFps", LcdFps); L("ShowRange", ShowRange);
-        L("Crosshair", Crosshair); L("CrosshairStyle", CrosshairStyle); L("Railguns", Railguns); L("LiveGuns", LiveGuns); L("CameraDetails", CameraDetails); L("ReadyPopup", ReadyPopup); L("FireControl", FireControl); L("IconText", IconText); L("IconStyle", IconStyle);
+        L("Crosshair", Crosshair); L("CrosshairStyle", CrosshairStyle); L("Railguns", Railguns); L("LiveGuns", LiveGuns); L("CameraDetails", CameraDetails); L("ReadyPopup", ReadyPopup); L("FireControl", FireControl); L("IconText", IconText); L("IconStyle", IconStyle); L("PaintMark", PaintMark); L("AmmoBars", AmmoBars); L("RailGauge", RailGauge); L("NoseMarker", NoseMarker); L("NoseStyle", NoseStyle);
+        L("CameraFrame", string.Format(CultureInfo.InvariantCulture, "{0:0.####},{1:0.####},{2:0.####},{3:0.####}", CamX, CamY, CamW, CamH));
         return sb.ToString();
     }
 

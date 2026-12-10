@@ -39,7 +39,36 @@ internal static class Program
                 Rail = new TargetInfo.Group { Count = 2, Ready = 1, Known = true, Control = "PAINTER", SubSystem = "POWER" },
                 Torp = new TargetInfo.Group { Count = 4, Ready = 4, Known = true, Control = "AUTO", SubSystem = "THRUST" },
                 Pdc = new TargetInfo.Group { Count = 6, Ready = 0, Known = true, Control = "AUTO", SubSystem = "ANY" } });
+        Single(Path.Combine(dir, "target-view-tynan.png"), 500, 500, new Box(0, 0, 500, 500), 500 / 220f, FeedOverlay.Tynan, MapTheme.Opa, "TARGET", 9400, true, "TGT",
+            new TargetInfo { Weapons = 14, Paint = true, PaintUsed = true, PaintX = 262, PaintY = 248, PaintName = TargetInfo.Short("Large Reactor"),
+                Rail = new TargetInfo.Group { Count = 2, Ready = 0, Known = true, Control = "AUTO", SubSystem = "POWER" },
+                Pdc = new TargetInfo.Group { Count = 12, Ready = 12, Known = true, Control = "AUTO", SubSystem = "OFFENSE" } });
+        var cf = new OverlaySettings(); cf.SetCameraFrame(0.3f, 0.2f, 0.5f, 0.4f);
+        var cf2 = OverlaySettings.Parse(cf.Serialize());
+        Check(Math.Abs(cf2.CamX - 0.3f) < 1e-4 && Math.Abs(cf2.CamW - 0.5f) < 1e-4 && Math.Abs(cf2.CamH - 0.4f) < 1e-4, "camera frame round trip");
+        var cf3 = new OverlaySettings(); cf3.SetCameraFrame(0.95f, -1f, 0.05f, 2f);
+        Check(cf3.CamW == OverlaySettings.MinCam && cf3.CamH == 1f && cf3.CamY == 0f && Math.Abs(cf3.CamX + cf3.CamW - 1f) < 1e-4, "camera frame kept on the display, no smaller than the least");
+        Check(OverlaySettings.Parse("CameraFrame=junk").CamX == OverlaySettings.DefCam[0], "a bad camera frame keeps the default");
+        var nm = OverlaySettings.Parse(new OverlaySettings { NoseMarker = false, NoseStyle = "Tachi", CrosshairStyle = OverlaySettings.OwnStyle }.Serialize());
+        Check(!nm.NoseMarker && nm.NoseStyle == "Tachi" && nm.CrosshairStyle == OverlaySettings.OwnStyle && new OverlaySettings().NoseMarker, "nose marker on by default, its style set apart from the crosshair's");
+        var pm = OverlaySettings.Parse(new OverlaySettings { PaintMark = 1 }.Serialize());
+        Check(pm.PaintMark == 1 && new OverlaySettings().PaintMark == 0 && OverlaySettings.Parse("PaintMark=9").PaintMark == 2, "painted point setting round trip, mark and name by default");
+        Single(Path.Combine(dir, "target-view-paint-edge.png"), 500, 500, new Box(0, 0, 500, 500), 500 / 220f, FeedOverlay.ProtoHex, MapTheme.Protogen, "TARGET", 8200, true, "TGT",
+            new TargetInfo { Weapons = 2, Paint = true, PaintX = 250, PaintY = 200, PaintName = TargetInfo.Short("Large Hydrogen Thruster Industrial"),
+                Rail = new TargetInfo.Group { Count = 2, Ready = 2, Known = true, Control = "PAINTER", SubSystem = "ANY" } });
+        Check(TargetInfo.LabelFrom("foo\noverlay label = rg1") == "RG1" && TargetInfo.LabelFrom("Overlay_Label: Forward Rail") == "FORW" && TargetInfo.LabelFrom("label = x") == null && TargetInfo.LabelFrom(null) == null, "weapon short names from Custom Data");
+        Check(new RailAim { Has = true, Right = 3, Up = -4, InReach = true }.InArc && !new RailAim { Has = true, Right = 6, InReach = true }.InArc && !new RailAim { Has = true, Right = 1, InReach = false }.InArc
+            && new RailAim { Has = true, Right = 1, InReach = false }.Words() == "OUT OF RANGE" && new RailAim { Has = true, Right = 6, Up = 0, InReach = true }.Words() == "6.0°", "railgun aim");
+        new RailAim { Has = true, Right = 30, Up = 0 }.Dot(10, out float ax, out float ay, out bool aout);
+        Check(aout && Math.Abs(ax - 10) < 0.01f && Math.Abs(ay) < 0.01f, "railgun aim pointer kept at the gauge's edge");
+        var ao = OverlaySettings.Parse(new OverlaySettings { AmmoBars = false, RailGauge = false }.Serialize());
+        Check(!ao.AmmoBars && !ao.RailGauge && new OverlaySettings().AmmoBars && new OverlaySettings().RailGauge, "ammo bars and aim gauge settings round trip, on by default");
+        Single(Path.Combine(dir, "target-view-aim.png"), 500, 500, new Box(0, 0, 500, 500), 500 / 220f, FeedOverlay.Tynan, MapTheme.Opa, "TARGET", 4200, true, "TGT",
+            new TargetInfo { Weapons = 14, Aim = new RailAim { Has = true, Guns = 2, Right = 2.4f, Up = -1.3f, InReach = true },
+                Rail = new TargetInfo.Group { Count = 2, Ready = 2, Known = true, Control = "AUTO", SubSystem = "POWER" },
+                Pdc = new TargetInfo.Group { Count = 12, Ready = 12, Known = true, Control = "AUTO", SubSystem = "OFFENSE" } });
         Icons(Path.Combine(dir, "target-icons.png"));
+        AmmoIcons(Path.Combine(dir, "target-icons-ammo.png"));
         Single(Path.Combine(dir, "target-view-auto.png"), 500, 500, new Box(0, 0, 500, 500), 500 / 220f, FeedOverlay.ProtoHex, MapTheme.Protogen, "TARGET", 8200, true, "TGT",
             new TargetInfo { Weapons = 4, Paint = true, PaintX = 300, PaintY = 210,
                 Pdc = new TargetInfo.Group { Count = 4, Control = "AUTO", SubSystem = "ANY" } });
@@ -59,6 +88,7 @@ internal static class Program
         Check(!rp.ReadyPopup && new OverlaySettings().ReadyPopup, "ready notice setting round trip, on by default");
         Crosshairs();
         CrossSheet(Path.Combine(dir, "crosshairs.png"));
+        NoseMarks(Path.Combine(dir, "nose-markers.png"));
         Console.WriteLine(passed + " checks passed, " + failed + " failed. Previews in " + Path.GetFullPath(dir));
         return failed == 0 ? 0 : 1;
     }
@@ -267,6 +297,26 @@ internal static class Program
         public void PopClip() { }
     }
 
+    private static void AmmoIcons(string path)
+    {
+        var st = new[] { GunState.Ready, GunState.Loading, GunState.Ready, GunState.Loaded, GunState.Empty, GunState.Ready, GunState.Ready };
+        var kinds = new[] { 0, 0, 1, 1, 1, 2, 2 };
+        var v = new TargetInfo { Weapons = 7, IconStates = st, IconKinds = kinds, IconCount = st.Length,
+            IconLabels = new[] { "RG1", "RG2", "T1", null, "T3", "PD1", "PD2" },
+            IconAmmo = new[] { 1f, 0f, 1f, 0.2f, 0f, 0.7f, 0.15f }, IconLoading = new[] { false, true, false, false, false, false, false },
+            IconHeat = new[] { 0.6f, 0f, 0f, 0f, 0f, 0.3f, 0.9f }, IconMark = new[] { 0.7f, 0, 0, 0, 0, 0.7f, 0.7f }, IconHot = new bool[7] };
+        using var bmp = new Bitmap(560, 330, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(bmp);
+        using var c = new GdiCanvas();
+        g.Clear(Color.FromArgb(40, 40, 46));
+        c.Bind(g, bmp.Width, bmp.Height);
+        float h1 = TargetInfo.DrawIcons(c, 10, 10, 540, 2.3f, v);
+        float h2 = TargetInfo.DrawIcons(c, 10, 20 + h1, 540, 2.3f, v, true, TargetInfo.Silhouettes);
+        TargetInfo.DrawIcons(c, 10, 30 + h1 + h2, 540, 2.3f, v, true, TargetInfo.Blocks);
+        Check(h1 > 0 && h2 > h1, "icons with names and ammo bars take room");
+        bmp.Save(path);
+    }
+
     private static void Icons(string path)
     {
         var st = new[] { GunState.Ready, GunState.Loading, GunState.Ready, GunState.Ready, GunState.Loaded, GunState.Empty,
@@ -377,6 +427,26 @@ internal static class Program
         Check(!s.FireControl && new OverlaySettings().FireControl, "targeting setting round trip, on by default");
     }
 
+    /// <summary>Each style's crosshair (top) and nose marker (under it), in each theme's overlay colours.</summary>
+    public static void NoseMarks(string path)
+    {
+        var themes = MapTheme.All;
+        int cell = 110, w = cell * themes.Length, h = 230;
+        using var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(bmp);
+        using var c = new GdiCanvas();
+        c.Bind(g, w, h);
+        DestOverlay.Feed(c, new Box(0, 0, w, h));
+        for (int i = 0; i < themes.Length; i++)
+        {
+            float x = cell * i + cell / 2f;
+            Crosshair.Mark(c, themes[i], themes[i].Style, 40, x, 60);
+            Crosshair.NoseMark(c, themes[i], themes[i].Style, 40, x, 160);
+            c.Text(themes[i].Name, cell * i + 6, h - 22, 12, themes[i].OverlayText);
+        }
+        bmp.Save(path, ImageFormat.Png);
+    }
+
     private static void Single(string path, int w, int h, Box box, float unit, FeedOverlay style, MapTheme th, string name, double dist, bool contact, string tag, TargetInfo? info = null, CameraInfo? cam = null, ReadyPopup? popup = null)
     {
         using var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
@@ -386,7 +456,7 @@ internal static class Program
         DestOverlay.Feed(c, new Box(0, 0, w, h));
         c.PushClip(box.X, box.Y, box.W, box.H);
         DestOverlay.Draw(c, box, style, th, unit, name, dist, contact, true, 3.3, tag);
-        if (info.HasValue) TargetInfo.Draw(c, box, th, unit, info.Value);
+        if (info.HasValue) { DestOverlay.ReadoutRoom(c, box, style, unit, out float rb, out float rr); TargetInfo.Draw(c, box, th, unit, info.Value, rb, rr); }
         if (cam.HasValue) CameraInfo.Draw(c, box, th, unit, cam.Value);
         if (popup.HasValue)
         {

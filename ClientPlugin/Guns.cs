@@ -142,7 +142,8 @@ internal static class Guns
                 var state = info.GunLive[i];
                 string control = null, sub = null;
                 if (live) Targeting.Overrides(block, out control, out sub);
-                info.Lines[info.LineCount++] = CameraInfo.GunLine(k++, facing, live && state.Has ? state.State : GunState.None, state.Tracking, control, sub);
+                info.Lines[info.LineCount++] = CameraInfo.GunLine(k++, facing, live && state.Has ? state.State : GunState.None, state.Tracking, control, sub,
+                    TargetInfo.LabelFrom((block as Sandbox.Game.Entities.Cube.MyTerminalBlock)?.CustomData));
             }
         }
         v.Guns = info.Lines; v.GunCount = info.LineCount;
@@ -225,5 +226,53 @@ internal static class Guns
             view.Known = known; view.Ready = ready; view.Tracking = tracking; view.States = states;
         }
         return true;
+    }
+
+    /// <summary>
+    /// The ship's fixed railguns' aim at the locked target, for the target window's gauge: the target's angle off the
+    /// guns' line, right and up as the ship's seat sits. The guns used are those facing the way most of them face.
+    /// </summary>
+    public static RailAim Aim(MyCubeGrid grid, double now)
+    {
+        var a = default(RailAim);
+        if (grid == null || grid.MarkedForClose) return a;
+        var target = Links.LockedTarget();
+        if (target?.PositionComp == null) return a;
+        var info = Look(grid, now);
+        int n = info.GunForward.Count;
+        if (n == 0) return a;
+        // the way most guns face
+        int best = -1, most = 0;
+        for (int i = 0; i < n; i++)
+        {
+            int count = 0;
+            for (int j = 0; j < n; j++) if (Vector3.Dot(info.GunForward[i], info.GunForward[j]) >= Aligned) count++;
+            if (count > most) { most = count; best = i; }
+        }
+        var world = grid.WorldMatrix;
+        Vector3D dir = Vector3D.Zero, at = Vector3D.Zero;
+        int guns = 0;
+        for (int j = 0; j < n; j++)
+        {
+            if (Vector3.Dot(info.GunForward[best], info.GunForward[j]) < Aligned) continue;
+            dir += Vector3D.TransformNormal(info.GunForward[j], world); at += Vector3D.Transform(info.GunAt[j], world); guns++;
+        }
+        dir = Vector3D.Normalize(dir); at /= guns;
+        var to = target.PositionComp.WorldVolume.Center - at;
+        double along = Vector3D.Dot(to, dir);
+        if (along <= 1) return a;   // behind the guns: no gauge
+        // up as the pilot sits: the seat's, else the grid's, kept square to the guns' line
+        Vector3D up = world.Up;
+        var seat = (MySession.Static?.ControlledEntity as MyShipController);
+        if (seat != null && seat.CubeGrid == grid) up = seat.WorldMatrix.Up;
+        up = Vector3D.Reject(up, dir);
+        if (up.LengthSquared() < 1e-6) up = Vector3D.CalculatePerpendicularVector(dir);
+        up = Vector3D.Normalize(up);
+        var right = Vector3D.Cross(dir, up);
+        a.Has = true; a.Guns = guns;
+        a.Right = (float)MathHelper.ToDegrees(Math.Atan2(Vector3D.Dot(to, right), along));
+        a.Up = (float)MathHelper.ToDegrees(Math.Atan2(Vector3D.Dot(to, up), along));
+        a.InReach = to.Length() <= ProtogenCameraOverlays.Crosshair.ReachM;
+        return a;
     }
 }

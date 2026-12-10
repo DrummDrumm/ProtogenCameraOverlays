@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using Sandbox.Game.Entities;
+using Sandbox.Game.Gui;
 using Sandbox.Game.World;
 using Sandbox.Graphics;
 using VRageMath;
@@ -26,12 +27,17 @@ internal static class ScreenFeeds
         {
             if (s.CameraView) CameraView(s, full.Width, full.Height);
             if (s.TargetView) TargetView(s, full.Width, full.Height);
+            if (s.NoseMarker) NoseMarker(s, full.Width, full.Height);
         }
         finally { canvas.EndClips(); }
     }
 
-    /// <summary>The marks sit inside the screen's edge, clear of the game's own HUD in the corners.</summary>
-    public static Box CameraBox(float w, float h) => new Box(w * 0.14f, h * 0.1f, w * 0.72f, h * 0.74f);
+    /// <summary>The camera frame on a w x h display: by default inside the screen's edge, clear of the game's own HUD in the corners.</summary>
+    public static Box CameraBox(float w, float h)
+    {
+        var s = Plugin.Settings;
+        return new Box(w * s.CamX, h * s.CamY, w * s.CamW, h * s.CamH);   // where the player put it (a setting)
+    }
 
     /// <summary>The size of the marks on a full screen: finer than on a small window.</summary>
     public static float CameraUnit(float h) => Math.Max(1f, h / 460f);
@@ -55,8 +61,29 @@ internal static class ScreenFeeds
             Crosshair.Draw(canvas, look.Theme, s.CrosshairStyleFor(look.Theme), CameraUnit(h), view, new Box(0, 0, w, h));
         }
         if (s.CameraDetails)
+        {
             CameraInfo.Draw(canvas, CameraBox(w, h), look.Theme, CameraUnit(h), details);
+            if (details.GunCount > 0) HudAreas.DrewGunLines(CameraInfo.Bounds(CameraBox(w, h), CameraUnit(h), details), w, h);
+        }
         if (s.ReadyPopup) ReadyPopup.Draw(canvas, CameraBox(w, h), look.Theme, CameraUnit(h), Targeting.Popup(cam.CubeGrid, Plugin.Now), w / 2, h / 2);
+    }
+
+    /// <summary>
+    /// In third person in a seat: a marker where the ship's nose (the seat's forward) points, since the game's crosshair
+    /// isn't the nose there. Not in first person or a camera's view (the crosshair is), nor with the HUD hidden.
+    /// </summary>
+    private static void NoseMarker(OverlaySettings s, float w, float h)
+    {
+        if (!(MySession.Static.ControlledEntity is MyShipController seat) || !MyHud.IsVisible) return;
+        var camCtl = MySession.Static.CameraController;
+        if (camCtl == null || camCtl is MyCameraBlock || camCtl.IsInFirstPersonView) return;
+        var cam = MySector.MainCamera;
+        if (cam == null) return;
+        var dir = Vector3D.TransformNormal(seat.WorldMatrix.Forward, cam.ViewMatrix);   // x right, y up, looking down -z
+        if (!ProtogenCameraOverlays.Crosshair.Project(dir.X, dir.Y, -dir.Z, cam.FieldOfView, w / 2, h / 2, h, out float x, out float y)) return;
+        if (x < 0 || x > w || y < 0 || y > h) return;
+        var look = s.Resolve(Feed.Camera, Plugin.Map);
+        ProtogenCameraOverlays.Crosshair.NoseMark(canvas, look.Theme, s.NoseStyleFor(look.Theme), 20 * CameraUnit(h), x, y);
     }
 
     private static void TargetView(OverlaySettings s, float w, float h)
@@ -65,9 +92,12 @@ internal static class ScreenFeeds
         if (shot == null || shot.ScreenW <= 0 || shot.ScreenH <= 0) return;
         // only while Target View is drawing: its last picture is a few frames old at most
         if ((Stopwatch.GetTimestamp() - shot.Tick) > Stopwatch.Frequency / 4) return;
+        HudAreas.SawWindow(new Box(shot.X * w / shot.ScreenW, shot.Y * h / shot.ScreenH, shot.W * w / shot.ScreenW, shot.H * h / shot.ScreenH), w, h);
         var look = s.Resolve(Feed.Target, Plugin.Map);
         if (look.Style == FeedOverlay.None) return;
-        TargetWindow(canvas, s, look, shot, w / shot.ScreenW, h / shot.ScreenH, false);
+        float kx = w / shot.ScreenW, ky = h / shot.ScreenH;
+        float icons = TargetWindow(canvas, s, look, shot, kx, ky, false);
+        if (icons > 0) HudAreas.DrewIcons(new Box(shot.X * kx, (shot.Y + shot.H) * ky + 2 * Math.Max(1f, shot.H * ky / 220f), shot.W * kx, icons), w, h);
     }
 
     private static readonly GameCanvas screenCanvas = new GameCanvas();
@@ -89,11 +119,12 @@ internal static class ScreenFeeds
     /// Over the window at <paramref name="shot"/>. Its weapon icons go under it, or, when it fills a screen, along the
     /// bottom inside it with the fire control lines above them.
     /// </summary>
-    private static void TargetWindow(GameCanvas canvas, OverlaySettings s, OverlayLook look, Links.TargetShot shot, float kx, float ky, bool iconsInside)
+    /// <returns>The height of the icons drawn under the window (0: none, or drawn inside it).</returns>
+    private static float TargetWindow(GameCanvas canvas, OverlaySettings s, OverlayLook look, Links.TargetShot shot, float kx, float ky, bool iconsInside)
     {
         int b = Links.TargetBorder(Plugin.Now);
         var box = new Box((shot.X + b) * kx, (shot.Y + b) * ky, (shot.W - 2 * b) * kx, (shot.H - 2 * b) * ky);
-        if (box.W < 48 || box.H < 48) return;
+        if (box.W < 48 || box.H < 48) return 0;
 
         double dist = double.NaN;
         if (s.ShowRange)
@@ -107,14 +138,22 @@ internal static class ScreenFeeds
         float unit = Math.Max(1f, box.H / 220f);
         DestOverlay.Draw(canvas, box, look.Style, look.Theme, unit, "TARGET", dist, true, look.Noise, Plugin.Now, "TGT");
         var info = s.FireControl ? Targeting.Read(Plugin.Now, shot, kx, ky, box) : default(TargetInfo);
+        info.PaintMark = s.PaintMark;
+        if (!s.AmmoBars) info.IconAmmo = null;
+        if (s.FireControl && s.RailGauge) info.Aim = Guns.Aim((MySession.Static.ControlledEntity?.Entity as MyCubeBlock)?.CubeGrid, Plugin.Now);
         float icons = iconsInside && info.Weapons > 0 ? TargetInfo.DrawIcons(canvas, box.X, box.Y, box.W, unit, info, s.IconText, s.IconStyle, true) : 0;
-        if (info.Weapons > 0) TargetInfo.Draw(canvas, new Box(box.X, box.Y, box.W, box.H - icons), look.Theme, unit, info);
+        if (info.Weapons > 0)
+        {
+            // clear of the style's own marks along the bottom (the Tynan's pills and range)
+            DestOverlay.ReadoutRoom(canvas, box, look.Style, unit, out float roomBottom, out float roomRight);
+            TargetInfo.Draw(canvas, new Box(box.X, box.Y, box.W, box.H - icons), look.Theme, unit, info, roomBottom, roomRight);
+        }
         if (s.ReadyPopup) ReadyPopup.Draw(canvas, box, look.Theme, unit, Targeting.Popup((MySession.Static.ControlledEntity?.Entity as MyCubeBlock)?.CubeGrid, Plugin.Now));
         canvas.PopClip();
         // a weapon each, under the window's own border
-        if (info.Weapons <= 0) return;
-        if (iconsInside) TargetInfo.DrawIcons(canvas, box.X, box.Bottom - icons, box.W, unit, info, s.IconText, s.IconStyle);
-        else TargetInfo.DrawIcons(canvas, shot.X * kx, (shot.Y + shot.H) * ky + 2 * unit, shot.W * kx, unit, info, s.IconText, s.IconStyle);
+        if (info.Weapons <= 0) return 0;
+        if (iconsInside) { TargetInfo.DrawIcons(canvas, box.X, box.Bottom - icons, box.W, unit, info, s.IconText, s.IconStyle); return 0; }
+        return TargetInfo.DrawIcons(canvas, shot.X * kx, (shot.Y + shot.H) * ky + 2 * unit, shot.W * kx, unit, info, s.IconText, s.IconStyle);
     }
 
     /// <summary>A camera's name as its owner set it (never empty).</summary>

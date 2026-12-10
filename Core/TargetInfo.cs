@@ -44,6 +44,47 @@ public struct TargetInfo
     public bool[] IconHot;
     /// <summary>Each weapon's own block icon (the game's picture of the block), where known.</summary>
     public string[] IconTextures;
+    /// <summary>Each weapon's short name from its Custom Data ("overlay label = RG1"), drawn over its icon; null or empty: none.</summary>
+    public string[] IconLabels;
+    /// <summary>How full each weapon's magazine is (0 to 1), and whether it is reloading; below 0: not known. Null: no ammo bars.</summary>
+    public float[] IconAmmo;
+    public bool[] IconLoading;
+
+    /// <summary>The most letters a weapon's short name keeps.</summary>
+    public const int LabelMax = 4;
+
+    /// <summary>A weapon's short name from its Custom Data: the line "overlay label = RG1" (or "overlay label: RG1"),
+    /// in capitals, cut to <see cref="LabelMax"/> letters. Null when there is none.</summary>
+    public static string LabelFrom(string customData)
+    {
+        if (string.IsNullOrEmpty(customData) || customData.IndexOf("label", StringComparison.OrdinalIgnoreCase) < 0) return null;
+        foreach (var raw in customData.Split('\n'))
+        {
+            var line = raw.Trim();
+            int cut = line.IndexOfAny(new[] { '=', ':' });
+            if (cut <= 0) continue;
+            string k = line.Substring(0, cut).Trim().ToLowerInvariant().Replace('_', ' ');
+            if (k != "overlay label") continue;
+            string v = line.Substring(cut + 1).Trim().ToUpperInvariant();
+            if (v.Length == 0) return null;
+            return v.Length <= LabelMax ? v : v.Substring(0, LabelMax);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A weapon's ammo bar, w wide with its left end at x: filled to how full its magazine is; pale, amber when a quarter
+    /// or less is left or it is reloading (then it fills as an outline only), red when it is empty.
+    /// </summary>
+    public static void AmmoBar(IMapCanvas c, float x, float y, float w, float h, float ammo, bool loading)
+    {
+        if (ammo < 0) return;
+        ammo = Math.Min(1f, ammo);
+        var empty = !loading && ammo <= 0;
+        c.Rect(x, y, w, h, empty ? Red.WithAlpha(0.45f) : new MapColor(255, 255, 255, 46));
+        if (loading) { float lw = Math.Max(1f, h * 0.35f); c.Line(x, y, x + w, y, lw, Amber); c.Line(x, y + h, x + w, y + h, lw, Amber); return; }
+        if (ammo > 0) c.Rect(x, y, w * ammo, h, ammo <= 0.25f ? Amber : Pale);
+    }
 
     /// <summary>How the icons are drawn: plain shapes, silhouettes, or each weapon's block icon from the game.</summary>
     public const int Plain = 0, Silhouettes = 1, Blocks = 2;
@@ -194,24 +235,31 @@ public struct TargetInfo
             if (++run > longest) longest = run;
         }
         // each icon takes its size and a gap (wider when there are letters under it); a break between kinds takes one more size
-        float spread = style == Blocks ? (labels ? 1.5f : 1.2f) : labels ? 2.1f : 1.5f, full = (style == Blocks ? 13 : 8) * u, pad = 4 * u, room = width - 2 * pad;
+        bool anyName = false;
+        if (v.IconLabels != null) for (int i = 0; i < Math.Min(n, v.IconLabels.Length) && !anyName; i++) anyName = !string.IsNullOrEmpty(v.IconLabels[i]);
+        float spread = style == Blocks ? (labels || anyName ? 1.5f : 1.2f) : labels || anyName ? 2.1f : 1.5f, full = (style == Blocks ? 13 : 8) * u, pad = 4 * u, room = width - 2 * pad;
         float size = Math.Min(full, room / (n * spread - (spread - 1) + (runs - 1)));
         bool split = runs > 1 && size < full - 0.01f;
         if (split) size = Math.Min(full, room / (longest * spread - (spread - 1)));
         if (size < 2) return 0;
         float step = size * spread, t = size * (style == Blocks ? 0.4f : 0.7f);
         bool words = labels && t >= 5;   // letters too small to read are left out
-        // room for the heat bars whenever heat is known, so the rows don't jump as guns warm up
+        // room for the heat bars whenever heat is known, so the rows don't jump as guns warm up; the ammo bars over them
         bool heat = v.IconHeat != null && v.IconHeat.Length >= n;
-        float barH = heat ? Math.Max(2f, size * 0.2f) : 0, barGap = heat ? Math.Max(1f, size * 0.2f) : 0;
-        float rowH = size + barGap + barH + (words ? t + 1.5f * u : 0), gapY = pad * (shapes ? 0.95f : 0.75f);
+        bool ammo = v.IconAmmo != null && v.IconAmmo.Length >= n;
+        bool named = false;
+        if (v.IconLabels != null && v.IconLabels.Length >= n) for (int i = 0; i < n && !named; i++) named = !string.IsNullOrEmpty(v.IconLabels[i]);
+        float lt = Math.Max(t, 7 * u * (style == Blocks ? 0.9f : 0.8f)), nameH = named ? lt + 1.5f * u : 0;
+        float barH = heat || ammo ? Math.Max(2f, size * 0.2f) : 0, barGap = heat || ammo ? Math.Max(1f, size * 0.2f) : 0;
+        float bars = (heat ? barH : 0) + (ammo ? barH : 0) + (heat && ammo ? Math.Max(1f, size * 0.1f) : 0);
+        float rowH = nameH + size + barGap + bars + (words ? t + 1.5f * u : 0), gapY = pad * (shapes ? 0.95f : 0.75f);
         if (shapes) barGap += size * 0.08f;
         int rows = split ? runs : 1;
         float most = split ? longest * step - size * (spread - 1) : n * step - size * (spread - 1) + (runs - 1) * size;
         float back = Math.Min(width, most + 2 * pad), height = rows * rowH + (rows + 1) * gapY;
         if (measure) return height;
         c.Rect(left + (width - back) / 2, top, back, height, new MapColor(0, 0, 0, 150));
-        float y = top + gapY + size / 2;
+        float y = top + gapY + nameH + size / 2;
         for (int i = 0; i < n;)
         {
             // one row: a run of one kind when split, everything otherwise
@@ -225,8 +273,11 @@ public struct TargetInfo
                 bool hot = v.IconHot != null && k < v.IconHot.Length && v.IconHot[k];
                 var col = IconColor(v.IconStates[k], hot);
                 KindIcon(c, v.IconKinds[k], x, y, size, v.IconStates[k], col, style, v.IconTextures != null && k < v.IconTextures.Length ? v.IconTextures[k] : null);
-                if (heat) HeatBar(c, x - size / 2, y + size / 2 + barGap, size, barH, v.IconHeat[k], v.IconMark != null && k < v.IconMark.Length ? v.IconMark[k] : 0, hot, v.IconStates[k] == GunState.Overheated);
-                if (words) c.Text(IconText(v.IconStates[k], hot), x, y + size / 2 + barGap + barH + 1.5f * u, t, col, TextAnchor.Center);
+                if (named && !string.IsNullOrEmpty(v.IconLabels[k])) c.Text(v.IconLabels[k], x, y - size / 2 - 1.5f * u - lt, lt, Pale, TextAnchor.Center);
+                float by = y + size / 2 + barGap;
+                if (ammo) { AmmoBar(c, x - size / 2, by, size, barH, v.IconAmmo[k], v.IconLoading != null && k < v.IconLoading.Length && v.IconLoading[k]); by += barH + Math.Max(1f, size * 0.1f); }
+                if (heat) HeatBar(c, x - size / 2, by, size, barH, v.IconHeat[k], v.IconMark != null && k < v.IconMark.Length ? v.IconMark[k] : 0, hot, v.IconStates[k] == GunState.Overheated);
+                if (words) c.Text(IconText(v.IconStates[k], hot), x, y + size / 2 + barGap + bars + 1.5f * u, t, col, TextAnchor.Center);
                 x += step;
             }
             y += rowH + gapY;
@@ -247,6 +298,8 @@ public struct TargetInfo
 
     /// <summary>WeaponCore weapons on the ship (0: nothing to show).</summary>
     public int Weapons;
+    /// <summary>The fixed railguns' aim at the locked target, for its gauge (Has false: no gauge).</summary>
+    public RailAim Aim;
     /// <summary>Their fire control mode and the subsystem they go for, over all weapons.</summary>
     public string Control, SubSystem;
     /// <summary>The player has painted a point on this target, and it is in the picture at PaintX, PaintY.</summary>
@@ -256,6 +309,9 @@ public struct TargetInfo
     public bool PaintUsed;
     /// <summary>The block at the painted point (may be empty).</summary>
     public string PaintName;
+    /// <summary>How the painted point is drawn: 0 its mark and name, 1 the name only (a small dot marks the spot), 2 not at all.</summary>
+    public int PaintMark;
+    public static readonly string[] PaintMarks = { "Mark and name", "Name only", "Off" };
 
     /// <summary>One value when all agree, MIXED when they don't, null for none.</summary>
     public static string Fold(IEnumerable<string> values)
@@ -288,7 +344,8 @@ public struct TargetInfo
     }
 
     /// <summary>Draws the line and the painted point's marker inside the window. u: the overlay's unit.</summary>
-    public static void Draw(IMapCanvas c, Box box, MapTheme th, float u, TargetInfo v)
+    /// <param name="room">From <see cref="DestOverlay.ReadoutRoom"/>: the lowest and rightmost the lines may reach (NaN: the box's own).</param>
+    public static void Draw(IMapCanvas c, Box box, MapTheme th, float u, TargetInfo v, float roomBottom = float.NaN, float roomRight = float.NaN)
     {
         MapColor line = th.OverlayLine, trim = th.OverlayTrim, text = th.OverlayText;
         float t = 8 * u, w = Math.Max(1f, u);
@@ -297,9 +354,12 @@ public struct TargetInfo
         {
             // a dark strip so the words read over any picture
             // a little above the bottom edge, where most styles keep their own words
-            float step = t + 3 * u, sh = step * words.Length + 3 * u, sy = box.Bottom - 14 * u - sh;
-            c.Rect(box.X, sy, box.W, sh, new MapColor(0, 0, 0, 150));
-            c.Line(box.X, sy, box.Right, sy, w, line.WithAlpha(0.5f));
+            float stripBottom = box.Bottom - 14 * u, stripRight = box.Right;
+            if (!float.IsNaN(roomBottom)) stripBottom = Math.Min(stripBottom, roomBottom);
+            if (!float.IsNaN(roomRight) && roomRight > box.X + box.W * 0.5f) stripRight = Math.Min(stripRight, roomRight);
+            float step = t + 3 * u, sh = step * words.Length + 3 * u, sy = stripBottom - sh;
+            c.Rect(box.X, sy, stripRight - box.X, sh, new MapColor(0, 0, 0, 150));
+            c.Line(box.X, sy, stripRight, sy, w, line.WithAlpha(0.5f));
             for (int i = 0; i < words.Length; i++)
             {
                 var grp = v.At(i);
@@ -308,20 +368,41 @@ public struct TargetInfo
                 c.Text(words[i], box.X + 5 * u, sy + 2.5f * u + i * step, t, ink);
             }
         }
-        if (!v.Paint) return;
+        if (v.Aim.Has)
+        {
+            // the railguns' aim: a small gauge over the right end of the lines (or of where they would be)
+            // at the right, clear of a style's side marks, sitting on the lines
+            float gb = box.Bottom - 14 * u, gr = box.Right - 26 * u;
+            if (!float.IsNaN(roomBottom)) gb = Math.Min(gb, roomBottom);
+            if (words.Length > 0) gb -= (t + 3 * u) * words.Length + 3 * u;
+            float gs = Math.Min(36 * u, box.H * 0.18f), gh = RailAim.Height(gs, u);
+            RailAim.Draw(c, gr - gs, gb - gh - 3 * u, gs, u, th, v.Aim);
+        }
+        if (!v.Paint || v.PaintMark >= 2) return;
         // the painted point: a small crosshair with corner ticks, bright when a weapon fires at it
         var col = v.PaintUsed ? trim : line.WithAlpha(0.7f);
         float x = v.PaintX, y = v.PaintY, r = 7 * u, g = 2.5f * u, k = 3 * u;
+        if (v.PaintMark == 1) { c.Disc(x, y, 1.5f * u, col); r = 2 * u; }
+        else
+        {
         c.Line(x - r, y, x - g, y, w, col); c.Line(x + g, y, x + r, y, w, col);
         c.Line(x, y - r, x, y - g, w, col); c.Line(x, y + g, x, y + r, w, col);
         c.Line(x - r, y - r, x - r + k, y - r, w, col); c.Line(x - r, y - r, x - r, y - r + k, w, col);
         c.Line(x + r, y - r, x + r - k, y - r, w, col); c.Line(x + r, y - r, x + r, y - r + k, w, col);
         c.Line(x - r, y + r, x - r + k, y + r, w, col); c.Line(x - r, y + r, x - r, y + r - k, w, col);
         c.Line(x + r, y + r, x + r - k, y + r, w, col); c.Line(x + r, y + r, x + r, y + r - k, w, col);
+        }
         string label = string.IsNullOrEmpty(v.PaintName) ? "PAINT" : "PAINT  " + v.PaintName;
-        float lw = label.Length * t * 0.5f;
-        // beside the mark, on whichever side has room
-        bool right = x + r + 3 * u + lw <= box.Right;
-        c.Text(label, right ? x + r + 3 * u : x - r - 3 * u, y - t / 2, t, v.PaintUsed ? trim : text.WithAlpha(0.8f), right ? TextAnchor.Left : TextAnchor.Right);
+        float lw = c.TextWidth(label, t), gap = r + 3 * u;
+        var paintInk = v.PaintUsed ? trim : text.WithAlpha(0.8f);
+        // beside the mark, on whichever side has room; a name too long for either side goes under it, kept in the box
+        if (x + gap + lw <= box.Right) c.Text(label, x + gap, y - t / 2, t, paintInk, TextAnchor.Left);
+        else if (x - gap - lw >= box.X) c.Text(label, x - gap, y - t / 2, t, paintInk, TextAnchor.Right);
+        else
+        {
+            float lx = Math.Max(box.X + 2 * u, Math.Min(x - lw / 2, box.Right - 2 * u - lw));
+            float ly = y + gap + t <= box.Bottom ? y + gap : y - gap - t;
+            c.Text(label, lx, ly, t, paintInk, TextAnchor.Left);
+        }
     }
 }

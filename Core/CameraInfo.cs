@@ -42,9 +42,10 @@ public struct CameraInfo
 
     /// <summary>"RAIL 1   RDY   TRACK   AUTO   SUB ANY": the ship's i-th railgun of n (just "RAIL" for one). The state
     /// only when WeaponCore answered; the settings only when read.</summary>
-    public static string GunLine(int i, int n, GunState state, bool tracking, string control, string sub)
+    public static string GunLine(int i, int n, GunState state, bool tracking, string control, string sub, string name = null)
     {
-        string s = n > 1 ? "RAIL " + (i + 1) : "RAIL";
+        // the gun's own short name (its Custom Data's "overlay label") when it has one
+        string s = !string.IsNullOrEmpty(name) ? name : n > 1 ? "RAIL " + (i + 1) : "RAIL";
         bool known = state != GunState.None;
         if (known) s += "   " + StateText(state);
         if (known && tracking) s += "   TRACK";
@@ -53,7 +54,6 @@ public struct CameraInfo
         return s;
     }
 
-    /// <summary>Draws the lines in the lower left of the picture's box, the zoom on top. u: the overlay's unit.</summary>
     /// <summary>The top of the details' backing in the box (the box's bottom when there is nothing to show).</summary>
     public static float Top(Box box, float u, CameraInfo v)
     {
@@ -64,6 +64,20 @@ public struct CameraInfo
         return box.Bottom - 16 * u - (rows * step + 3 * u);
     }
 
+    /// <summary>The details' backing in the box (empty when there is nothing to show).</summary>
+    public static Box Bounds(Box box, float u, CameraInfo v)
+    {
+        if (!v.Any) return default;
+        float t = 8 * u;
+        string zoom = ZoomText(v.Zoom);
+        int guns = v.Guns == null ? 0 : Math.Min(v.GunCount, v.Guns.Length);
+        int longest = zoom.Length;
+        for (int i = 0; i < guns; i++) longest = Math.Max(longest, (v.Guns[i] ?? "").Length);
+        float bw = Math.Min(box.W - 20 * u, longest * t * 0.55f + 10 * u), top = Top(box, u, v);
+        return new Box(box.X + 10 * u, top, bw, box.Bottom - 16 * u - top);
+    }
+
+    /// <summary>Draws the lines in the lower left of the picture's box, the zoom on top. u: the overlay's unit.</summary>
     public static void Draw(IMapCanvas c, Box box, MapTheme th, float u, CameraInfo v)
     {
         if (!v.Any) return;
@@ -74,10 +88,12 @@ public struct CameraInfo
         int rows = guns + (zoom.Length > 0 ? 1 : 0);
         int longest = zoom.Length;
         for (int i = 0; i < guns; i++) longest = Math.Max(longest, (v.Guns[i] ?? "").Length);
-        // a dark backing so the words read over any picture, up from the box's bottom edge
+        // an opaque dark backing so the words read over any picture, and a style's own frame (the Tachi lock box's
+        // corner) is hidden behind them rather than running through them; up from the box's bottom edge. Fully opaque:
+        // the game blends sprites in linear light, so even 92% left a bright line showing at about a third
         float bw = Math.Min(box.W - 20 * u, longest * t * 0.55f + 10 * u), bh = rows * step + 3 * u;
         float x = box.X + 10 * u, y = Top(box, u, v);
-        c.Rect(x, y, bw, bh, new MapColor(0, 0, 0, 140));
+        c.Rect(x, y, bw, bh, new MapColor(6, 8, 12, 255));
         c.Line(x, y, x, y + bh, w, line.WithAlpha(0.6f));
         float ty = y + 2.5f * u;
         if (zoom.Length > 0) { c.Text(zoom, x + 5 * u, ty, t, v.Zoom > 1.01f ? trim : text.WithAlpha(0.8f)); ty += step; }

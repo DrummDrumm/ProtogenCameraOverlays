@@ -19,13 +19,17 @@ internal static class WcLink
 {
     private const long Channel = 67549756549;
     private const int MaxTries = 6;
+    /// <summary>Failed calls in a row before live gun state is given up for the world. One failure (a weapon or its
+    /// target going away mid-call, in a fight) only leaves that weapon unknown for that read.</summary>
+    private const int MaxFailures = 200;
 
     private static readonly Action<object> handler = OnMessage;
     private static MySession session;
     private static bool registered;
     // MyAPIGateway.Utilities is cleared when a world closes, before Unload runs here: unregister on the one we used
     private static IMyUtilities registeredOn;
-    private static int tries;
+    private static int tries, failures;
+    private static bool failureLogged;
     private static double next;
 
     private static Func<MyEntity, int, bool, bool, bool> readyToFire;
@@ -56,7 +60,7 @@ internal static class WcLink
     {
         if (registered)
             try { registeredOn?.UnregisterMessageHandler(Channel, handler); } catch { }
-        registered = false; registeredOn = null; tries = 0; next = 0; session = null;
+        registered = false; registeredOn = null; tries = 0; next = 0; session = null; failures = 0; failureLogged = false;
         Clear();
     }
 
@@ -69,13 +73,14 @@ internal static class WcLink
     {
         // our own request comes back here too
         if (message is string || !(message is IReadOnlyDictionary<string, Delegate> methods)) return;
-        // WeaponCore sends an empty list when it unloads
-        if (methods.Count == 0) { Clear(); return; }
+        // WeaponCore sends an empty list when it unloads: ask again (a few times) in case it comes back
+        if (methods.Count == 0) { Clear(); tries = 0; next = 0; return; }
         if (Ready) return;
         readyToFire = Get<Func<MyEntity, int, bool, bool, bool>>(methods, "IsWeaponReadyToFireBase");
         scope = Get<Func<MyEntity, int, MyTuple<Vector3D, Vector3D>>>(methods, "GetWeaponScopeBase");
         target = Get<Func<MyEntity, int, MyTuple<bool, bool, bool, MyEntity>>>(methods, "GetWeaponTargetBase");
         Ready = readyToFire != null && scope != null;
+        failures = 0;
         Plugin.Log(Ready ? "WeaponCore link ready" : "WeaponCore answered without the methods needed; live gun state is off");
     }
 
@@ -96,14 +101,25 @@ internal static class WcLink
             dir = sc.Item2; at = sc.Item1;
             if (dir.LengthSquared() < 0.5 || !dir.IsValid() || !at.IsValid()) return false;   // not a WeaponCore weapon, or not built up yet
             ready = readyToFire(weapon, 0, true, false);
-            if (target != null) tracking = target(weapon, 0).Item1;
-            return true;
         }
-        catch (Exception e)
-        {
-            Clear(); tries = MaxTries;
-            Plugin.Log("WeaponCore call failed; live gun state is off for this world: " + e.Message);
-            return false;
-        }
+        catch (Exception e) { Failed(e); return false; }
+        // tracking on its own: a target that has just gone away doesn't cost the weapon its state
+        if (target != null)
+            try { tracking = target(weapon, 0).Item1; }
+            // WeaponCore's target call casts the target to an entity, so it throws when the weapon (a PDC) holds a
+            // projectile such as a torpedo: that weapon is tracking (seen on SDX2, 2026-12-06)
+            catch (InvalidCastException) { tracking = true; }
+            catch (Exception e) { Failed(e); return true; }
+        failures = 0;
+        return true;
+    }
+
+    /// <summary>A call failed: that weapon is unknown this read; only a long run of failures turns live gun state off.</summary>
+    private static void Failed(Exception e)
+    {
+        if (!failureLogged) { failureLogged = true; Plugin.Log("WeaponCore call failed (the weapon reads as unknown this time): " + e); }
+        if (++failures < MaxFailures) return;
+        Clear(); tries = MaxTries;
+        Plugin.Log("WeaponCore calls keep failing; live gun state is off for this world");
     }
 }

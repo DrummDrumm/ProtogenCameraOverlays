@@ -104,6 +104,50 @@ internal static class Links
         catch (Exception e) { Plugin.Log("can't link to Target View: " + e); }
     }
 
+    // ---- Target View's window place (its own settings)
+
+    /// <summary>Where Target View puts its window, as fractions of the display (from its own settings); false without
+    /// that plugin or a version that keeps Position and Size.</summary>
+    public static bool TargetViewPlace(out VRageMath.Vector4 rect)
+    {
+        rect = default;
+        try
+        {
+            var set = tvSettings?.GetValue(null);
+            if (set == null) return false;
+            var t = set.GetType();
+            if (!(t.GetProperty("Position")?.GetValue(set) is Vector2I pos) || !(t.GetProperty("Size")?.GetValue(set) is Vector2I size)) return false;
+            var res = MyRender11.BackBufferResolution;
+            if (res.X <= 0 || res.Y <= 0) return false;
+            rect = new VRageMath.Vector4((float)pos.X / res.X, (float)pos.Y / res.Y, (float)size.X / res.X, (float)size.Y / res.Y);
+            return size.X > 0 && size.Y > 0;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Puts Target View's window at rect (fractions of the display) in that plugin's own settings, kept on the
+    /// screen and no smaller than its own 50 pixel limit, and saves them with its own Save. False if it can't.</summary>
+    public static bool MoveTargetView(VRageMath.Vector4 rect)
+    {
+        try
+        {
+            var set = tvSettings?.GetValue(null);
+            if (set == null || float.IsNaN(rect.X + rect.Y + rect.Z + rect.W)) return false;
+            var t = set.GetType();
+            var posP = t.GetProperty("Position"); var sizeP = t.GetProperty("Size");
+            if (posP == null || sizeP == null || posP.PropertyType != typeof(Vector2I) || sizeP.PropertyType != typeof(Vector2I)) return false;
+            var res = MyRender11.BackBufferResolution;
+            if (res.X < 100 || res.Y < 100) return false;
+            int w = Math.Max(50, Math.Min(res.X, (int)Math.Round(rect.Z * res.X))), h = Math.Max(50, Math.Min(res.Y, (int)Math.Round(rect.W * res.Y)));
+            int x = Math.Max(0, Math.Min(res.X - w, (int)Math.Round(rect.X * res.X))), y = Math.Max(0, Math.Min(res.Y - h, (int)Math.Round(rect.Y * res.Y)));
+            posP.SetValue(set, new Vector2I(x, y));
+            sizeP.SetValue(set, new Vector2I(w, h));
+            t.GetMethod("Save", Type.EmptyTypes)?.Invoke(set, null);
+            return true;
+        }
+        catch (Exception e) { Plugin.LogThrottled("can't move Target View's window: " + e.Message); return false; }
+    }
+
     // ---- the postfixes (render thread)
 
     private static void CameraLcdDrawn(object __instance, bool __result)

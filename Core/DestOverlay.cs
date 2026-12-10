@@ -354,6 +354,22 @@ public static class DestOverlay
         c.Text(d, fx1 - 22 * u, py - sm - 4 * u, sm, pale, TextAnchor.Right);
     }
 
+    /// <summary>
+    /// Where a readout strip across the bottom of a picture (the targeting lines) may go without covering the style's
+    /// own marks there: its lowest edge and its right edge. Most styles keep their words clear of the bottom 14 units;
+    /// the Tynan has a row of pills over its name plate and the range at the lower right.
+    /// </summary>
+    public static void ReadoutRoom(IMapCanvas c, Box p, FeedOverlay style, float u, out float bottom, out float right)
+    {
+        bottom = p.Bottom - 14 * u; right = p.Right;
+        if (style != FeedOverlay.Tynan) return;
+        // as Tynan() lays them out
+        float px = Math.Max(11f, 10f * u), sm = Math.Max(9f, px * 0.7f), fyb = p.Bottom - 7 * u - 16 * u, py = fyb - 6 * u - 7 * u;
+        bottom = py - 3 * u;
+        float words = Math.Max(c.TextWidth("RANGE", sm), c.TextWidth("99.99 KM", sm));
+        right = p.Right - 7 * u - 22 * u - words - 6 * u;
+    }
+
     private static void ChamferBox(IMapCanvas c, Box b, float ch, float w, MapColor col)
     {
         ch = Math.Min(ch, Math.Min(b.W, b.H) / 3);

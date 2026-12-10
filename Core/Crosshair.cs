@@ -263,6 +263,29 @@ public static class Crosshair
         }
     }
 
+    /// <summary>
+    /// The ship's nose: a ring with wings out either side and a fin on top (a boresight, apart from the crosshair), in its style's
+    /// shape: segmented (Tachi), octagon with a gold pip (UNN), hexagon (Belter), magenta centre (Protogen), dashed
+    /// (OPA), plain ring (Classic). The overlay's colours.
+    /// </summary>
+    public static void NoseMark(IMapCanvas c, MapTheme t, ThemeStyle style, float px, float x, float y)
+    {
+        MapColor col = t.OverlayLine.WithAlpha(0.95f), trim = t.OverlayTrim;
+        float r = px * 0.4f, lw = Math.Max(1.5f, px / 12f);
+        switch (style)
+        {
+            case ThemeStyle.Tachi: for (int q = 0; q < 4; q++) Arc(c, x, y, r, q * Math.PI / 2 + 0.3, q * Math.PI / 2 + Math.PI / 2 - 0.3, lw, col); break;
+            case ThemeStyle.Naval: Poly(c, x, y, r * 1.05f, 8, Math.PI / 8, lw, col); c.Rect(x - lw * 1.2f, y - r * 2.1f - lw * 2.4f, lw * 2.4f, lw * 2.4f, trim); break;
+            case ThemeStyle.Belter: Poly(c, x, y, r * 1.1f, 6, Math.PI / 6, lw, col); break;
+            case ThemeStyle.Contact: for (int i = 0; i < 8; i += 2) Arc(c, x, y, r, i * Math.PI / 4, (i + 1) * Math.PI / 4, lw, col); break;
+            default: Arc(c, x, y, r, 0, 2 * Math.PI, lw, col); break;
+        }
+        // the wings, level, and the fin
+        c.Line(x - r * 2.6f, y, x - r * 1.1f, y, lw, col); c.Line(x + r * 1.1f, y, x + r * 2.6f, y, lw, col);
+        c.Line(x, y - r * 1.1f, x, y - r * 2f, lw, col);
+        c.Disc(x, y, lw * 0.8f, style == ThemeStyle.Protogen || style == ThemeStyle.Belter ? trim : col);
+    }
+
     private static void Arc(IMapCanvas c, float x, float y, float r, double a0, double a1, float w, MapColor col)
     {
         int n = Math.Max(2, (int)Math.Ceiling((a1 - a0) / (Math.PI / 8)));

@@ -28,6 +28,7 @@ internal static class Targeting
         public readonly List<MyCubeBlock> Blocks = new List<MyCubeBlock>();   // the block, same order
         public readonly List<int> Kinds = new List<int>();   // TargetInfo.Kind of each
         public readonly List<string> Pictures = new List<string>();   // each block's icon
+        public readonly List<string> Labels = new List<string>();   // each block's short name from its Custom Data
         public string[] IconTextures = new string[MaxIcons];
         // the railguns' ready count at the last read, and the notice from the last time it went up
         public bool RailSeen;
@@ -42,6 +43,9 @@ internal static class Targeting
         public int[] IconKinds = new int[MaxIcons];
         public float[] IconHeat = new float[MaxIcons], IconMark = new float[MaxIcons];
         public bool[] IconHot = new bool[MaxIcons];
+        public string[] IconLabels = new string[MaxIcons];
+        public float[] IconAmmo = new float[MaxIcons];
+        public bool[] IconLoading = new bool[MaxIcons];
         public int IconCount;
     }
 
@@ -52,12 +56,17 @@ internal static class Targeting
 
     private const int MaxIcons = 64;
     private static GunState[] states = new GunState[64];
-    private static float[] heats = new float[64], marks = new float[64];
-    private static bool[] hots = new bool[64];
+    private static float[] heats = new float[64], marks = new float[64], ammos = new float[64];
+    private static bool[] hots = new bool[64], loadings = new bool[64];
     private static Type sessionType;
     private static double nextPaint;
     private static long paintGrid;
     private static Vector3D paintLocal;
+    // the painted block's name as last seen, so it stays (marked destroyed) once the block is gone
+    private static string paintName;
+    private static long paintNameGrid;
+    private static Vector3D paintNameAt;
+    private static Vector3I paintNameCell;
     private static bool failed;
 
     /// <summary>A field of an object by name (its own or inherited), null when it isn't there.</summary>
@@ -79,7 +88,7 @@ internal static class Targeting
         if (now >= ship.NextScan)
         {
             ship.NextScan = now + 3; ship.NextRead = 0;
-            ship.Weapons.Clear(); ship.Blocks.Clear(); ship.Kinds.Clear(); ship.Pictures.Clear();
+            ship.Weapons.Clear(); ship.Blocks.Clear(); ship.Kinds.Clear(); ship.Pictures.Clear(); ship.Labels.Clear();
             foreach (var block in grid.GetFatBlocks())
             {
                 if (!(block is MyTerminalBlock) || block.Components == null) continue;
@@ -90,6 +99,7 @@ internal static class Targeting
                     ship.Weapons.Add(comp); ship.Blocks.Add(block); ship.Kinds.Add(TargetInfo.Kind(block.BlockDefinition?.Id.SubtypeName));
                     var pics = block.BlockDefinition?.Icons;
                     ship.Pictures.Add(pics != null && pics.Length > 0 ? pics[0] : null);
+                    ship.Labels.Add(TargetInfo.LabelFrom((block as MyTerminalBlock)?.CustomData));
                     if (sessionType == null) sessionType = t.Assembly.GetType("CoreSystems.Session", false);
                     break;
                 }
@@ -103,11 +113,11 @@ internal static class Targeting
             if (states.Length < ship.Weapons.Count)
             {
                 int room = ship.Weapons.Count * 2;
-                states = new GunState[room]; heats = new float[room]; marks = new float[room]; hots = new bool[room];
+                states = new GunState[room]; heats = new float[room]; marks = new float[room]; hots = new bool[room]; ammos = new float[room]; loadings = new bool[room];
             }
             for (int i = 0; i < ship.Weapons.Count; i++)
             {
-                states[i] = GunState.None; heats[i] = marks[i] = 0; hots[i] = false;
+                states[i] = GunState.None; heats[i] = marks[i] = 0; hots[i] = false; ammos[i] = -1; loadings[i] = false;
                 var set = F(F(F(F(F(ship.Weapons[i], "Data"), "Repo"), "Values"), "Set"), "Overrides");
                 string control = F(set, "Control")?.ToString(), sub = F(set, "SubSystem")?.ToString();
                 controls.Add(control); subs.Add(sub);
@@ -123,9 +133,11 @@ internal static class Targeting
                 {
                     ship.Groups[kind].Known = true;
                     if (ready) ship.Groups[kind].Ready++;
+                    bool load = LoadOf(ship.Weapons[i], out int ammo, out bool loading, out int full);
+                    if (load && full > 0) { ammos[i] = Math.Min(1f, ammo / (float)full); loadings[i] = loading; }
                     state = ready ? GunState.Ready
                         : !(block is MyFunctionalBlock fb) || !fb.Enabled ? GunState.None
-                        : !LoadOf(ship.Weapons[i], out int ammo, out bool loading) ? GunState.NotReady
+                        : !load ? GunState.NotReady
                         : loading ? GunState.Loading : ammo > 0 ? GunState.Loaded : GunState.Empty;
                 }
                 // heat counts whatever else the gun is doing: a gun switched off keeps its heat
@@ -146,6 +158,7 @@ internal static class Targeting
                         int at = ship.IconCount++;
                         ship.IconStates[at] = states[i]; ship.IconKinds[at] = k; ship.IconTextures[at] = ship.Pictures[i];
                         ship.IconHeat[at] = heats[i]; ship.IconMark[at] = marks[i]; ship.IconHot[at] = hots[i];
+                        ship.IconLabels[at] = ship.Labels[i]; ship.IconAmmo[at] = ammos[i]; ship.IconLoading[at] = loadings[i];
                     }
             // a railgun has just become ready: a notice (none on the first read, nor while WeaponCore doesn't answer)
             var rail = ship.Groups[0];
@@ -185,14 +198,20 @@ internal static class Targeting
         return false;
     }
 
-    /// <summary>The same from WeaponCore's component on the block.</summary>
-    private static bool LoadOf(object comp, out int ammo, out bool loading)
+    /// <summary>The same from WeaponCore's component on the block, with what a full load holds (0: not known).</summary>
+    private static bool LoadOf(object comp, out int ammo, out bool loading) => LoadOf(comp, out ammo, out loading, out _);
+
+    private static bool LoadOf(object comp, out int ammo, out bool loading, out int full)
     {
-        ammo = 0; loading = false;
+        ammo = 0; loading = false; full = 0;
         if (!(F(F(comp, "Platform"), "Weapons") is IList weapons) || weapons.Count == 0) return false;
         var weapon = weapons[0];
         if (!(F(F(weapon, "ProtoWeaponAmmo"), "CurrentAmmo") is int rounds)) return false;
         ammo = rounds; loading = F(weapon, "Loading") is bool b && b;
+        // a full load: the ammo's magazine size times the magazines it loads at once
+        var aConst = F(F(F(weapon, "ActiveAmmoDef"), "AmmoDef"), "Const");
+        if (F(aConst, "MagazineSize") is int size && size > 0)
+            full = size * (F(aConst, "MagsToLoad") is int mags && mags > 0 ? mags : 1);
         return true;
     }
 
@@ -294,6 +313,7 @@ internal static class Targeting
             info.Rail = ship.Groups[0]; info.Torp = ship.Groups[1]; info.Pdc = ship.Groups[2];
             info.IconStates = ship.IconStates; info.IconKinds = ship.IconKinds; info.IconCount = ship.IconCount;
             info.IconHeat = ship.IconHeat; info.IconMark = ship.IconMark; info.IconHot = ship.IconHot; info.IconTextures = ship.IconTextures;
+            info.IconLabels = ship.IconLabels; info.IconAmmo = ship.IconAmmo; info.IconLoading = ship.IconLoading;
 
             ReadPaint(now);
             if (paintGrid == 0 || !(Links.LockedTarget() is MyCubeGrid target) || target.EntityId != paintGrid || target.PositionComp == null) return info;
@@ -308,7 +328,7 @@ internal static class Targeting
             float x = (shot.X + (float)(p.X * 0.5 + 0.5) * shot.W) * kx, y = (shot.Y + (float)(0.5 - p.Y * 0.5) * shot.H) * ky;
             if (x < box.X || x > box.Right || y < box.Y || y > box.Bottom) return info;
             info.Paint = true; info.PaintX = x; info.PaintY = y;
-            info.PaintName = TargetInfo.Short(BlockAt(target, paintLocal));
+            info.PaintName = PaintedName(target, paintLocal);
         }
         catch (Exception e)
         {
@@ -318,8 +338,26 @@ internal static class Targeting
         return info;
     }
 
+    /// <summary>
+    /// The painted block's name, with DISABLED when it is too damaged to work and DESTROYED once it is gone (the name
+    /// it had is kept for the same painted point).
+    /// </summary>
+    private static string PaintedName(MyCubeGrid grid, Vector3D local)
+    {
+        bool same = paintNameGrid == grid.EntityId && Vector3D.DistanceSquared(paintNameAt, local) < 0.01 && paintName != null;
+        // the block found for this point before is gone (a neighbour may now be the nearest): destroyed
+        if (same && grid.GetCubeBlock(paintNameCell) == null) return TargetInfo.Short(paintName, 16) + "  DESTROYED";
+        var block = BlockAt(grid, local);
+        if (block == null) return same ? TargetInfo.Short(paintName, 16) + "  DESTROYED" : null;
+        string name = block.BlockDefinition?.DisplayNameText;
+        paintName = name; paintNameGrid = grid.EntityId; paintNameAt = local; paintNameCell = block.Position;
+        // a block with workings (not armour) that has been shot below the point where it works
+        bool broken = block.FatBlock != null && !block.FatBlock.IsFunctional;
+        return broken ? TargetInfo.Short(name, 16) + "  DISABLED" : TargetInfo.Short(name);
+    }
+
     /// <summary>The block at a point on a grid: the point sits on a block's face, so the nearest of its cell and the cells round it.</summary>
-    private static string BlockAt(MyCubeGrid grid, Vector3D local)
+    private static MySlimBlock BlockAt(MyCubeGrid grid, Vector3D local)
     {
         double size = grid.GridSize;
         if (size <= 0) return null;
@@ -333,11 +371,11 @@ internal static class Targeting
             double d = Vector3D.DistanceSquared((Vector3D)at * size, local);
             if (d < nearest) { nearest = d; best = block; }
         }
-        return best?.BlockDefinition?.DisplayNameText;
+        return best;
     }
 
     public static void Reset()
     {
-        sessionType = null; paintGrid = 0; nextPaint = 0; failed = false; fields.Clear();
+        sessionType = null; paintGrid = 0; paintName = null; paintNameGrid = 0; nextPaint = 0; failed = false; fields.Clear();
     }
 }

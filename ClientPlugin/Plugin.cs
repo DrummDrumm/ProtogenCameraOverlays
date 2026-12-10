@@ -63,6 +63,8 @@ public class Plugin : IPlugin
             harmony.PatchAll(typeof(Plugin).Assembly);
         }
         catch (Exception e) { Log("patching failed, no overlay will draw: " + e); }
+        HudAreas.Load();
+        try { HudAreasVanilla.Load(); } catch (Exception e) { Log("game HUD areas failed: " + e.Message); }
     }
 
     public void Update()
@@ -103,6 +105,7 @@ public class Plugin : IPlugin
         try { LcdFeeds.Reset(); } catch { }
         try { VdLink.Unload(); } catch { }
         try { WcLink.Unload(); } catch { }
+        try { HudAreas.Unload(); } catch { }
         try { harmony?.UnpatchAll(Id); } catch { }
     }
 
