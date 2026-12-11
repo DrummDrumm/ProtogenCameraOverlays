@@ -106,6 +106,14 @@ internal static class Links
 
     // ---- Target View's window place (its own settings)
 
+    /// <summary>
+    /// The screen's size in pixels (what Target View's Position and Size are in). Not MyRender11.BackBufferResolution:
+    /// that is the renderer's current resolution, which Target View sets to its window's size while it draws its picture,
+    /// so read at that moment the window came out as big as the screen (a box flickering over the whole display).
+    /// </summary>
+    private static Vector2I Screen() => Sandbox.MySandboxGame.ScreenSize;
+
+
     /// <summary>Where Target View puts its window, as fractions of the display (from its own settings); false without
     /// that plugin or a version that keeps Position and Size.</summary>
     public static bool TargetViewPlace(out VRageMath.Vector4 rect)
@@ -117,7 +125,7 @@ internal static class Links
             if (set == null) return false;
             var t = set.GetType();
             if (!(t.GetProperty("Position")?.GetValue(set) is Vector2I pos) || !(t.GetProperty("Size")?.GetValue(set) is Vector2I size)) return false;
-            var res = MyRender11.BackBufferResolution;
+            var res = Screen();
             if (res.X <= 0 || res.Y <= 0) return false;
             rect = new VRageMath.Vector4((float)pos.X / res.X, (float)pos.Y / res.Y, (float)size.X / res.X, (float)size.Y / res.Y);
             return size.X > 0 && size.Y > 0;
@@ -136,7 +144,7 @@ internal static class Links
             var t = set.GetType();
             var posP = t.GetProperty("Position"); var sizeP = t.GetProperty("Size");
             if (posP == null || sizeP == null || posP.PropertyType != typeof(Vector2I) || sizeP.PropertyType != typeof(Vector2I)) return false;
-            var res = MyRender11.BackBufferResolution;
+            var res = Screen();
             if (res.X < 100 || res.Y < 100) return false;
             int w = Math.Max(50, Math.Min(res.X, (int)Math.Round(rect.Z * res.X))), h = Math.Max(50, Math.Min(res.Y, (int)Math.Round(rect.W * res.Y)));
             int x = Math.Max(0, Math.Min(res.X - w, (int)Math.Round(rect.X * res.X))), y = Math.Max(0, Math.Min(res.Y - h, (int)Math.Round(rect.Y * res.Y)));
@@ -161,7 +169,7 @@ internal static class Links
         if (!__result) return;
         try
         {
-            var res = MyRender11.BackBufferResolution;
+            var res = Screen();
             Volatile.Write(ref shot, new TargetShot
             {
                 X = targetViewViewport.OffsetX, Y = targetViewViewport.OffsetY, W = targetViewViewport.Width, H = targetViewViewport.Height,
