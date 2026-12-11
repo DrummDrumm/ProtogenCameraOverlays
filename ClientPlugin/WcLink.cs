@@ -106,9 +106,10 @@ internal static class WcLink
         // tracking on its own: a target that has just gone away doesn't cost the weapon its state
         if (target != null)
             try { tracking = target(weapon, 0).Item1; }
-            // WeaponCore's target call casts the target to an entity, so it throws when the weapon (a PDC) holds a
-            // projectile such as a torpedo: that weapon is tracking (seen on SDX2, 2026-12-06)
-            catch (InvalidCastException) { tracking = true; }
+            // WeaponCore's target call casts the target to an entity. While a PDC tracks a projectile it answers
+            // without the cast, but on a client a projectile target that has just ended (WasProjectile) still holds
+            // the projectile, and the cast throws: the target is gone, so not tracking (seen on SDX2, 2026-12-06)
+            catch (InvalidCastException) { tracking = false; }
             catch (Exception e) { Failed(e); return true; }
         failures = 0;
         return true;

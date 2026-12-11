@@ -50,8 +50,6 @@ internal static class HudAreas
         try { return api?.Others(); } catch { return null; }
     }
 
-    /// <summary>The camera's gun lines were drawn here (pixels on a screen w x h).</summary>
-
     /// <summary>
     /// Asked by Virtual Displays' HUD tab (or this plugin's preview): put the camera frame or Target View's window at rect,
     /// fractions of the display, kept on it, and save. Other names are ignored.
@@ -67,6 +65,7 @@ internal static class HudAreas
     /// <summary>Target View's window: where that plugin is set to put it, else where it was last seen.</summary>
     public static bool WindowPlace(out Vector4 rect) => Links.TargetViewPlace(out rect) || LastWindow(out rect);
 
+    /// <summary>The camera's gun lines were drawn here (pixels on a screen w x h).</summary>
     public static void DrewGunLines(Box b, float w, float h) { gunRect = Frac(b, w, h); gunTick = Stopwatch.GetTimestamp(); }
 
     /// <summary>The weapon icons under Target View's window were drawn here (pixels on a screen w x h).</summary>
