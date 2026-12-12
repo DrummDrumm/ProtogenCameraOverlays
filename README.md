@@ -263,6 +263,22 @@ offline checks and renders the previews. The third copies the Interim build to P
   in the shared HUD areas; `HudAreasApi.cs` and `HudAreasVanilla.cs` are copied from Virtual Displays).
 - `Tests/` is the offline check and preview renderer.
 
+## Changes
+
+**0.2.0**
+- The overlays hide while either Star Map's full-screen map is open (the SDX2 Star Map mod's or the 3D Star Map
+  plugin's) and while a menu or another window is in front, as the other Protogen plugins do. Chat doesn't hide them.
+- Drydock's grey and white backdrops work again: the overlay's draw hook is added after every plugin has loaded.
+- Target View's window no longer flickers across the whole screen in other plugins' HUD previews.
+- Third-person nose marker, themed like the crosshairs and set on its own.
+- The settings preview is the whole screen: drag the camera frame or Target View's window, or a corner to resize.
+- Ammo, the railgun aim gauge and the painted point on the Target View strip; clearer labels.
+- A point-defence gun whose missile target has just ended reads as not tracking.
+- Camera Panning link across worlds, and the mod's "Enable panning" setting is obeyed.
+
+**0.1.0**
+- First release.
+
 ## Disclaimer
 
 Protogen Systems is an unofficial fan project. I made these plugins for my own personal use on the Sigma Draconis
