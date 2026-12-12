@@ -60,7 +60,6 @@ public class Plugin : IPlugin
         try
         {
             harmony = new Harmony(Id);
-            harmony.PatchAll(typeof(Plugin).Assembly);
         }
         catch (Exception e) { Log("patching failed, no overlay will draw: " + e); }
         HudAreas.Load();
@@ -71,6 +70,7 @@ public class Plugin : IPlugin
     {
         try
         {
+            GamePlayDrawPatch.Apply(harmony);
             Links.Hook(harmony, Now);
             CheckMap();
             WcLink.Update(Now);
@@ -132,10 +132,29 @@ public class Plugin : IPlugin
     }
 }
 
-/// <summary>Draws the on-screen overlays after the game screen, on the main thread.</summary>
-[HarmonyPatch(typeof(MyGuiScreenGamePlay), nameof(MyGuiScreenGamePlay.Draw))]
+/// <summary>
+/// Draws the on-screen overlays after the game screen, on the main thread. Patched on the first Update, after every
+/// plugin's Init, not in Init: on .NET 10 Harmony compiles the patched Draw straight away, and the JIT copies small
+/// methods it calls into it, such as MyRenderProxy.UpdateRenderEnvironment. A plugin that patches one of those later
+/// in its own Init (Drydock swaps the sky there) would then never run from Draw, the sky stuck on the world's.
+/// Patching after them lets Harmony mark their methods as not to be copied first.
+/// </summary>
 internal static class GamePlayDrawPatch
 {
+    private static bool applied;
+
+    public static void Apply(Harmony harmony)
+    {
+        if (applied || harmony == null) return;
+        applied = true;
+        try
+        {
+            harmony.Patch(AccessTools.Method(typeof(MyGuiScreenGamePlay), nameof(MyGuiScreenGamePlay.Draw)),
+                postfix: new HarmonyMethod(typeof(GamePlayDrawPatch), nameof(Postfix)));
+        }
+        catch (Exception e) { Plugin.Log("patching failed, no overlay will draw: " + e); }
+    }
+
     private static void Postfix(bool __result)
     {
         if (!__result) return;
