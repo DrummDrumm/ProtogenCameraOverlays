@@ -106,6 +106,7 @@ public class Plugin : IPlugin
         try { VdLink.Unload(); } catch { }
         try { WcLink.Unload(); } catch { }
         try { HudAreas.Unload(); } catch { }
+        StarMapSignal.Unload();
         try { harmony?.UnpatchAll(Id); } catch { }
     }
 

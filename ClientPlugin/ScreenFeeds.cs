@@ -21,6 +21,7 @@ internal static class ScreenFeeds
     {
         var s = Plugin.Settings;
         if (!s.Enabled || MySession.Static == null) return;
+        if (StarMapSignal.AnyMapOpen || UnderMenu) return;   // a Star Map full-screen map, or a menu, is up: nothing drawn over it
         var full = MyGuiManager.GetFullscreenRectangle();
         if (full.Width < 64 || full.Height < 64) return;
         try
@@ -30,6 +31,23 @@ internal static class ScreenFeeds
             if (s.NoseMarker) NoseMarker(s, full.Width, full.Height);
         }
         finally { canvas.EndClips(); }
+    }
+
+    /// <summary>
+    /// A menu or another window has the focus (the pause menu, a terminal, a plugin's screen), as Docking Solutions,
+    /// Virtual Displays, Damage Control and Suit HUD hide for it: the overlays would lie over its buttons. The game view,
+    /// chat (the game's or a plugin's, by name), the shared Protogen cursor and these settings (they show the overlays
+    /// behind them) don't count.
+    /// </summary>
+    private static bool UnderMenu
+    {
+        get
+        {
+            var focus = Sandbox.Graphics.GUI.MyScreenManager.GetScreenWithFocus();
+            if (focus == null || focus is MyGuiScreenGamePlay) return false;
+            var name = focus.GetFriendlyName() ?? "";
+            return name != "ProtogenCameraOverlaysSettings" && name != "ProtogenCursor" && name.IndexOf("chat", StringComparison.OrdinalIgnoreCase) < 0;
+        }
     }
 
     /// <summary>The camera frame on a w x h display: by default inside the screen's edge, clear of the game's own HUD in the corners.</summary>
@@ -107,6 +125,7 @@ internal static class ScreenFeeds
     {
         var s = Plugin.Settings;
         if (!s.Enabled || !s.TargetView || MySession.Static == null || w < 48 || h < 48) return false;
+        if (StarMapSignal.AnyMapOpen || UnderMenu) return false;   // as on the screen: nothing over a full-screen map or a menu
         var look = s.Resolve(Feed.Target, Plugin.Map);
         if (look.Style == FeedOverlay.None) return false;
         var shot = new Links.TargetShot { X = x, Y = y, W = w, H = h };
