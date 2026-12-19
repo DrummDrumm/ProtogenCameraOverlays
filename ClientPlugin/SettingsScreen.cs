@@ -4,6 +4,7 @@ using System.Text;
 using Sandbox;
 using Sandbox.Graphics;
 using Sandbox.Graphics.GUI;
+using VRage.Game;
 using VRage.Input;
 using VRage.Utils;
 using VRageMath;
@@ -16,7 +17,7 @@ namespace ProtogenCameraOverlays;
 /// </summary>
 internal sealed class SettingsScreen : MyGuiScreenBase
 {
-    private const float W = 0.86f, H = 0.97f, SliderW = 0.15f;
+    private const float W = 0.86f, H = 0.97f, SliderW = 0.15f, TabW = 0.1f;
     /// <summary>The same gap under every row; the height each kind of control is drawn at (a checkbox's own Size is
     /// taller than the box it draws, so the drawn heights are used).</summary>
     private const float Gap = 0.006f, ComboH = 0.035f, CheckH = 0.033f;
@@ -26,6 +27,8 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     private static readonly GameCanvas previewCanvas = new GameCanvas();
     /// <summary>The picture previewed (kept while the game runs).</summary>
     private static Feed previewFeed = Feed.Camera;
+    /// <summary>The Help tab is open, not the settings (kept while the game runs).</summary>
+    private static bool helpTab;
     private int columnStart;
     /// <summary>y: the top of the next row.</summary>
     private float columnTop, y, labelX, controlX;
@@ -75,6 +78,65 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         var s = Plugin.Settings;
         var caption = AddCaption("Protogen Systems Camera Overlays");
         float top = caption.Position.Y + caption.Size.Y / 2 + 0.03f;
+        Tab("Settings", -W / 2 + 0.03f, caption.Position.Y, false);
+        Tab("Help", -W / 2 + 0.035f + TabW, caption.Position.Y, true);
+        // the title right of the tabs, in the middle while it fits there
+        caption.Position = new Vector2(Math.Max(0, -W / 2 + 0.055f + 2 * TabW + caption.Size.X / 2), caption.Position.Y);
+        if (helpTab) HelpPage(top); else SettingsPage(s, top);
+
+        // ---- bottom
+        float bottom = H / 2 - 0.025f;
+        if (!helpTab)
+            Controls.Add(new MyGuiControlButton(new Vector2(-0.1f, bottom), text: new StringBuilder("Defaults"),
+                toolTip: "Reset every setting here.", originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM,
+                onButtonClick: b => { Plugin.ResetSettings(); RecreateControls(false); }));
+        Controls.Add(new MyGuiControlButton(new Vector2(helpTab ? 0f : 0.1f, bottom), text: new StringBuilder("Close"),
+            originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM, onButtonClick: b => CloseScreen()));
+        Controls.Add(new MyGuiControlButton(new Vector2(W / 2 - 0.03f, bottom), text: new StringBuilder("Discord"), toolTip: DiscordLink.Tip,
+            originAlign: MyGuiDrawAlignEnum.HORISONTAL_RIGHT_AND_VERTICAL_BOTTOM, onButtonClick: b => DiscordLink.Open()));
+    }
+
+    /// <summary>A tab, on the caption's row: the settings need the window's whole height.</summary>
+    private void Tab(string text, float x, float mid, bool help)
+    {
+        Controls.Add(new MyGuiControlButton(new Vector2(x, mid), text: new StringBuilder(text), originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER,
+            onButtonClick: b => { if (helpTab == help) return; helpTab = help; RecreateControls(false); })
+            { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(TabW, 0.036f), Checked = helpTab == help, CanHaveFocus = false });
+        if (helpTab == help)
+            Controls.Add(new MyGuiControlPanel(new Vector2(x, mid + 0.018f), new Vector2(TabW, 0.005f), new Vector4(1f, 0.75f, 0.35f, 1),
+                MyGuiConstants.BLANK_TEXTURE, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP));
+    }
+
+    /// <summary>The Help tab: the topics of <see cref="OverlayHelp"/> in a scrolling box.</summary>
+    private void HelpPage(float top)
+    {
+        var at = new Vector2(-W / 2 + 0.03f, top);
+        var size = new Vector2(W - 0.06f, H / 2 - 0.1f - top);
+        var pad = new Vector2(0.01f, 0.01f);
+        Controls.Add(new MyGuiControlPanel(at - pad, size + 2 * pad, Tint, MyGuiConstants.BLANK_TEXTURE, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP));
+        var box = new MyGuiControlMultilineText(at, size, textScale: 0.75f,
+            textAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP, drawScrollbarV: true, drawScrollbarH: false,
+            textBoxAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP);
+        box.OriginAlign = MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP;
+        bool first = true;
+        foreach (var (title, text) in OverlayHelp.Topics)
+        {
+            if (!first) box.AppendLine();
+            first = false;
+            box.AppendText(title, "White", 0.8f, new Vector4(1f, 0.75f, 0.35f, 1));
+            box.AppendLine();
+            foreach (var line in text.Split('\n'))
+            {
+                box.AppendText(line, "Blue", 0.72f, new Vector4(0.9f, 0.9f, 0.9f, 1));
+                box.AppendLine();
+            }
+        }
+        Controls.Add(box);
+    }
+
+    /// <summary>The settings on the left, the preview on the right.</summary>
+    private void SettingsPage(OverlaySettings s, float top)
+    {
         float leftL = -W / 2 + 0.03f, leftC = -0.2f, rightL = 0.07f;
 
         // ---- left: the settings
@@ -157,14 +219,6 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         Combo("Painted point", "The point you painted on the target, in the target window: a small crosshair and the block's name, the name only (a dot marks the spot), or nothing.",
             TargetInfo.PaintMarks, Math.Max(0, Math.Min(2, s.PaintMark)), v => s.PaintMark = v);
         Slider("LCD redraws", s.LcdFps, 2, 20, v => s.LcdFps = (int)Math.Round(v), v => (int)Math.Round(v) + " / s", "How often an LCD's overlay is repainted. Lower is cheaper.");
-
-        // ---- bottom
-        float bottom = H / 2 - 0.025f;
-        Controls.Add(new MyGuiControlButton(new Vector2(-0.1f, bottom), text: new StringBuilder("Defaults"),
-            toolTip: "Reset every setting here.", originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM,
-            onButtonClick: b => { Plugin.ResetSettings(); RecreateControls(false); }));
-        Controls.Add(new MyGuiControlButton(new Vector2(0.1f, bottom), text: new StringBuilder("Close"),
-            originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM, onButtonClick: b => CloseScreen()));
     }
 
     private void StyleCombo(string text, Feed feed, List<string> names)

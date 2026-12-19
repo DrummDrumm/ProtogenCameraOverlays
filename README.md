@@ -198,7 +198,8 @@ theme's shape) shows where the ship's nose (the seat's forward) points. It doesn
 ## Settings
 
 Pulsar's **Config** button, or **Ctrl+Alt+O** in game. Saved to `ProtogenCameraOverlays.ini` in the game's user data folder, under `Storage`
-(normally `%AppData%\SpaceEngineers\Storage`).
+(normally `%AppData%\SpaceEngineers\Storage`). The **Help** tab has short instructions, and the **Discord** button opens the
+server.
 
 - Switches for each of the three pictures.
 - **Follow the System Map**: takes the theme, the overlay style picked for it and the overlay colours from the SDX2
