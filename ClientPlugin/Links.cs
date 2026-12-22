@@ -29,7 +29,7 @@ internal static class Links
     private static FieldInfo tssLcd, tssComponent, tssCamera;
     // Target View
     private static FieldInfo tvTargetGrid, tvView, tvProj, tvDrawnAt;
-    private static PropertyInfo tvSettings;
+    private static PropertyInfo tvSettings, tvMinDistance;
     private static PropertyInfo tvBorder;
     private static double nextBorder;
     private static int border = 1;
@@ -100,6 +100,7 @@ internal static class Links
             tvView = tv.GetField("_lastViewMatrix", any); tvProj = tv.GetField("_lastProjMatrix", any); tvDrawnAt = tv.GetField("_lastTargetPos", any);
             tvSettings = tvPlugin?.GetProperty("Settings", any);
             tvBorder = tvSettings?.PropertyType.GetProperty("BorderThickness");
+            tvMinDistance = tvSettings?.PropertyType.GetProperty("MinDistance");
             // the version that hands out its picture's texture: the second screen can copy it
             var dp = draw.GetParameters();
             bool texture = dp[1].Name == "targetViewTexture" && dp[1].ParameterType.IsByRef && !dp[1].ParameterType.GetElementType().IsValueType;
@@ -241,6 +242,21 @@ internal static class Links
         }
         catch { }
         return null;
+    }
+
+    /// <summary>
+    /// Whether the target is nearer than Target View draws one: its MinDistance setting, or the two ships' radii if that is
+    /// more. False when that version of Target View has no such setting.
+    /// </summary>
+    public static bool TooCloseForPicture(MyEntity ship, MyEntity target)
+    {
+        try
+        {
+            if (ship?.PositionComp == null || target?.PositionComp == null || !(tvSettings?.GetValue(null) is object s) || tvMinDistance == null) return false;
+            var a = ship.PositionComp.WorldVolume; var b = target.PositionComp.WorldVolume;
+            return Vector3D.Distance(a.Center, b.Center) < Math.Max(Convert.ToDouble(tvMinDistance.GetValue(s)), a.Radius + b.Radius);
+        }
+        catch { return false; }
     }
 
     /// <summary>

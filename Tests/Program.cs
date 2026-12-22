@@ -369,6 +369,8 @@ internal static class Program
             Popup = new ReadyPopup { Text = "RAILGUN READY", Age = 0.5f } });
         Render("second-target-picture-only.png", 900, 620, new PanelFrame { Kind = PanelKind.Target, Theme = MapTheme.Protogen, Style = FeedOverlay.ProtoHex, Locked = true, Aspect = 16f / 10f, Dist = 14200, Info = v, Parts = TargetParts.Picture | TargetParts.Range });
         Render("second-target-nolock.png", 600, 400, new PanelFrame { Kind = PanelKind.Target, Theme = MapTheme.Tachi, Style = FeedOverlay.TachiLock, Locked = false, Note = "NO TARGET", Parts = TargetParts.All & ~TargetParts.Picture });
+        Render("second-target-close.png", 600, 400, new PanelFrame { Kind = PanelKind.Target, Theme = MapTheme.Tachi, Style = FeedOverlay.TachiLock, Held = true, Dist = 56, Note = "TOO CLOSE\nFOR A PICTURE", Parts = TargetParts.All & ~TargetParts.Picture });
+        Render("second-target-close-ruler.png", 600, 400, new PanelFrame { Kind = PanelKind.Target, Theme = MapTheme.All[0], Style = FeedOverlay.UnnPlot, Held = true, Dist = 56, Note = "TOO CLOSE\nFOR A PICTURE", Parts = TargetParts.All & ~TargetParts.Picture });
         Render("second-weapons.png", 700, 220, new PanelFrame { Kind = PanelKind.Weapons, Info = v, Labels = true });
         Render("second-weapons-tall.png", 300, 600, new PanelFrame { Kind = PanelKind.Weapons, Info = v, IconStyle = TargetInfo.Silhouettes });
         Render("second-ammo.png", 500, 300, new PanelFrame { Kind = PanelKind.Ammo, Ammo = lines, AmmoCount = lines.Length });

@@ -350,14 +350,14 @@ internal sealed class SecondPanel
                 f.Locked = shot != null && Stopwatch.GetTimestamp() - shot.Tick < Stopwatch.Frequency / 2;
                 var pic = TargetGrab.Latest;
                 f.Aspect = pic != null ? (float)pic.W / pic.H : shot != null && shot.H > 0 ? shot.W / shot.H : 4f / 3f;
-                if (!f.Locked) f.Note = Links.TargetViewFound ? "NO TARGET" : "TARGET VIEW NOT FOUND";
-                if ((f.Parts & TargetParts.Range) != 0)
-                {
-                    var target = Links.LockedTarget();
-                    var own = MySession.Static?.ControlledEntity?.Entity;
-                    if (target?.PositionComp != null && own?.PositionComp != null)
-                        f.Dist = Vector3D.Distance(own.PositionComp.WorldVolume.Center, target.PositionComp.WorldVolume.Center);
-                }
+                var target = Links.LockedTarget();
+                var own = MySession.Static?.ControlledEntity?.Entity;
+                if ((f.Parts & TargetParts.Range) != 0 && target?.PositionComp != null && own?.PositionComp != null)
+                    f.Dist = Vector3D.Distance(own.PositionComp.WorldVolume.Center, target.PositionComp.WorldVolume.Center);
+                f.Held = !f.Locked && target != null;
+                if (!f.Locked)
+                    f.Note = !Links.TargetViewFound ? "TARGET VIEW NOT FOUND" : target == null ? "NO TARGET"
+                        : Links.TooCloseForPicture(grid, target) ? "TOO CLOSE\nFOR A PICTURE" : "TARGET LOCKED\nNO PICTURE";
                 if ((f.Parts & (TargetParts.Readout | TargetParts.Paint | TargetParts.Icons | TargetParts.Gauge)) != 0)
                 {
                     // the painted point comes back in fractions of the picture

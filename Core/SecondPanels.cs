@@ -78,6 +78,8 @@ public sealed class PanelFrame
     public TargetParts Parts = TargetParts.All;
     /// <summary>Target View is drawing a target now (its picture is fresh).</summary>
     public bool Locked;
+    /// <summary>A target is locked, though Target View draws no picture of it (too close, or its window is off).</summary>
+    public bool Held;
     /// <summary>The shape of Target View's picture (width over height).</summary>
     public float Aspect = 4f / 3f;
     public double Dist = double.NaN;
@@ -88,7 +90,7 @@ public sealed class PanelFrame
     public int IconStyle;
     public AmmoLine[] Ammo;
     public int AmmoCount;
-    /// <summary>Said in the middle when there is nothing to show (null: nothing said).</summary>
+    /// <summary>Said in the middle when there is nothing to show (null: nothing said). The target window's may have more lines.</summary>
     public string Note;
 }
 
@@ -160,11 +162,15 @@ public static class SecondPaint
         c.PushClip(box.X, box.Y, box.W, box.H);
         var parts = f.Parts;
         if ((parts & TargetParts.Marks) != 0 && f.Style != FeedOverlay.None)
-            DestOverlay.Draw(c, box, f.Style, th, u, "TARGET", (parts & TargetParts.Range) != 0 ? f.Dist : double.NaN, f.Locked, f.Noise, f.Time, "TGT");
+            DestOverlay.Draw(c, box, f.Style, th, u, "TARGET", (parts & TargetParts.Range) != 0 ? f.Dist : double.NaN, f.Locked || f.Held, f.Noise, f.Time, "TGT");
         else if ((parts & TargetParts.Range) != 0 && !double.IsNaN(f.Dist))
             c.Text(Fmt.Dist(f.Dist), box.Right - 6 * u, box.Y + 5 * u, 9 * u, th.OverlayText, TextAnchor.Right);
         if (!f.Locked && f.Note != null)
-            c.Text(f.Note, box.X + box.W / 2, box.Y + box.H / 2 - 6 * u, 10 * u, th.OverlayText.WithAlpha(0.7f), TextAnchor.Center);
+        {
+            var lines = f.Note.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+                c.Text(lines[i], box.X + box.W / 2, box.Y + box.H / 2 + (12 * i - 6 * lines.Length) * u, 10 * u, th.OverlayText.WithAlpha(0.7f), TextAnchor.Center);
+        }
 
         var v = f.Info;
         bool icons = (parts & TargetParts.Icons) != 0 && v.Weapons > 0;
