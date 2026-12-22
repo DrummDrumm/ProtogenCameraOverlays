@@ -24,70 +24,114 @@ internal sealed partial class SettingsScreen
     private RectangleF layoutArea;
     private string layoutHover;
     private static string secondNote;
+    /// <summary>Which monitor in use the preview shows, 0 = the leader's.</summary>
+    private int layoutScreen;
+    private const float SecondPreviewH = 0.31f, SecondRight = 0.06f;
 
     private void SecondPage(OverlaySettings s, float top)
     {
         secondTop = top;
-        float leftL = -W / 2 + 0.03f, leftC = -0.2f, rightL = 0.07f;
-
-        // ---- left: Target View's window and what it shows
-        Column(leftL, leftC, top);
-        Section("TARGET VIEW WINDOW");
-        var t = SecondScreen.Target;
-        Check("On the second screen", "Target View's picture of your locked target, with the overlay over it, in a window on another monitor shared with the other Protogen plugins' windows."
-            + (Links.TargetViewFound && !Links.PictureFound ? " This version of Target View doesn't hand out its picture: the window shows the overlay over a dark box." : ""),
-            s.SecondTarget.On, v => { t.SetOn(v); RecreateControls(false); });
-        Check("Hide until locked", "Hidden until Target View shows a target, then up by itself, and hidden again a few seconds after the lock is gone. Its button at the top of the second screen still shows it.",
-            s.SecondTarget.Auto, v => t.SetAuto(v));
-        Slider("Picture rate", s.SecondFps, 5, 30, v => s.SecondFps = (int)Math.Round(v), v => (int)Math.Round(v) + " / s", "How many times a second the target's picture is copied from the game. Lower is cheaper.");
-        Slider("Share", ToSharePos(s.SecondTarget.Share), 0, 1, v => t.SetShare(ShareAt(v)), v => ShareAt(v) + " %", "Its share of the second screen beside the other windows, where it is placed automatically.");
-        Section("IT SHOWS");
-        foreach (var (part, name, tip) in SecondPaint.PartNames)
-        {
-            var p = part;
-            Check(name, tip, (s.SecondShows & p) != 0, v => { if (v) s.SecondShows |= p; else s.SecondShows &= ~p; });
-        }
-        Section("LAYOUT");
-        float bw = (SliderW + 0.06f + controlX - labelX) / 2;
         var hub = SecondScreen.Hub;
-        AddButton("Edit on 2nd screen", "Puts the layout editor over the second screen: drag each window to move it, an edge or corner to size it. Done (top right) ends it.",
-            labelX + bw / 2, () =>
+
+        // ---- left: the three windows, and what Target View's shows
+        Column(-W / 2 + 0.03f, -0.2f, top);
+        Section("MONITOR");
+        var choices = SecondScreenHub.Choices();
+        var names = choices.ConvertAll(k => k.Value);
+        foreach (var p in SecondScreen.All)
+        {
+            var panel = p;
+            Combo(p.HubName, "Which monitor " + p.HubName + " opens on. Auto: with the other plugins' windows. The monitor the game is on is never used, so it isn't listed.",
+                names, Math.Max(0, choices.FindIndex(k => k.Key == s.Panel(panel.Kind).Monitor)), i => panel.SetMonitor(choices[i].Key));
+        }
+        Check("Fill their place", "Without a border, filling their place (off: normal windows you move; double-click a window to switch). On a shared screen every window fills its place.",
+            s.SecondTarget.Fill, v => { foreach (var p in SecondScreen.All) p.SetFill(v); });
+        Section("HIDE UNTIL NEEDED");
+        Keys(3, Array.ConvertAll(SecondScreen.All, p => (p.HubName,
+            p.Kind == PanelKind.Target ? "Hidden until Target View shows a target, then up by itself, and hidden again a few seconds after the lock is gone. Its button at the top of the second screen still shows it."
+                : p.Kind == PanelKind.Weapons ? "Hidden until you control a ship with WeaponCore weapons." : "Hidden until you control a ship whose weapons load ammo.",
+            s.Panel(p.Kind).Auto, (Action)(() => p.SetAuto(!s.Panel(p.Kind).Auto)))));
+        Section("TARGET VIEW SHOWS");
+        Keys(2, Array.ConvertAll(SecondPaint.PartNames, k => (k.Name, k.Tip, (s.SecondShows & k.Part) != 0, (Action)(() => s.SecondShows ^= k.Part))));
+        Slider("Picture rate", s.SecondFps, 5, 30, v => s.SecondFps = (int)Math.Round(v), v => (int)Math.Round(v) + " / s", "How many times a second the target's picture is copied from the game. Lower is cheaper.");
+        string said = !SecondScreen.HasMonitor ? "The second screen needs a second monitor: these windows never cover the game."
+            : secondNote ?? (Links.TargetViewFound && !Links.PictureFound ? "This version of Target View doesn't hand out its picture." : null);
+        if (said != null)
+        {
+            Controls.Add(new MyGuiControlLabel(new Vector2(labelX, y + 0.014f), text: said, textScale: 0.65f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER));
+            y += 0.032f;
+        }
+        EndColumn();
+
+        // ---- right: the preview of a second screen, then every plugin's window
+        Column(SecondRight, 0.18f, top + SecondPreviewH + 0.01f);
+        float w = W / 2 - 0.03f - labelX;
+        var previews = hub?.Previews() ?? new List<SecondScreenHub.ScreenPreview>();
+        layoutScreen = Math.Max(0, Math.Min(layoutScreen, previews.Count - 1));
+        if (previews.Count > 1)
+        {
+            var pick = new (string, string, bool, Action)[Math.Min(4, previews.Count)];
+            for (int i = 0; i < pick.Length; i++)
             {
-                if (hub == null || !hub.StartEdit()) secondNote = SecondScreenHub.EditingAny ? "The layout is already being edited on the second screen." : "No second screen is on to edit.";
+                int k = i;
+                pick[i] = (previews[k].Title, "Show " + previews[k].Title + "'s windows in the preview above.", k == layoutScreen, () => layoutScreen = k);
+            }
+            Keys(pick.Length, pick);
+        }
+        AddButton("Edit on 2nd screen", "Puts the layout editor over every monitor in use, never the game's: drag each window to move it, an edge or corner to size it. Done (top right) ends it.",
+            labelX + w / 4, () =>
+            {
+                if (!SecondScreen.HasMonitor) secondNote = "The editor needs a second monitor: it would cover the game.";
+                else if (hub == null || !hub.StartEdit()) secondNote = SecondScreenHub.EditingAny ? "The layout is already being edited on the second screen." : "No second screen is on to edit.";
                 else secondNote = "Editing the layout on the second screen: Done (top right) ends it.";
-            }, bw);
-        AddButton("Reset layout", "Every window back to its automatic place.", labelX + bw * 1.5f, () =>
+            }, w / 2);
+        AddButton("Reset layout", "Every window back to its automatic place, sized to fit the monitor and what it shows.", labelX + w * 0.75f, () =>
         {
             SecondScreenHub.ResetLayout();
             SecondScreen.Relayout();
             secondNote = "Every window is back in its automatic place.";
-        }, bw);
+        }, w / 2);
         y += 0.045f;
+        Section("WINDOWS");
+        if (hub != null)
+            y = SecondScreenKeys.Add(Controls, hub, labelX, y + 0.0175f, w, H / 2 - 0.125f, m => { secondNote = m; SecondScreen.Relayout(); RecreateControls(false); }) - 0.0175f;
         EndColumn();
+        secondShown = SecondState();
+    }
 
-        // ---- right: the preview of the whole second screen, then the other two windows
-        Column(rightL - 0.01f, 0.21f, top + 0.33f);
-        Section("WEAPON STATUS WINDOW");
-        var w = SecondScreen.Weapons;
-        Check("On the second screen", "An icon per weapon, as large as the window: its state, ammo bar, heat and letters, drawn as set on the Settings tab.",
-            s.SecondWeapons.On, v => { w.SetOn(v); RecreateControls(false); });
-        Check("Hide until in a ship", "Hidden until you control a ship with WeaponCore weapons.", s.SecondWeapons.Auto, v => w.SetAuto(v));
-        Section("AMMO ON BOARD WINDOW");
-        var a = SecondScreen.Ammo;
-        Check("On the second screen", "The ammo your weapons load and how much of it is on board (amber: low, red: none), as large as the window.",
-            s.SecondAmmo.On, v => { a.SetOn(v); RecreateControls(false); });
-        Check("Hide until in a ship", "Hidden until you control a ship whose weapons load ammo.", s.SecondAmmo.Auto, v => a.SetAuto(v));
-        Section("ALL THREE");
-        var names = SecondScreen.ScreenNames();
-        int pick = 0;
-        var devices = SecondScreen.Devices();
-        for (int i = 0; i < devices.Count; i++) if (s.SecondTarget.Monitor.Length > 0 && devices[i] == s.SecondTarget.Monitor) pick = i + 1;
-        Combo("Monitor", "The monitor they open on (Auto: the first one that isn't your main one). On a shared screen, the leading plugin's monitor is used.",
-            names, pick, i => { string d = i == 0 || i - 1 >= devices.Count ? "" : devices[i - 1]; foreach (var p in SecondScreen.All) p.SetMonitor(d); });
-        Check("Fill their place", "Without a border, filling their place (off: normal windows you move; double-click a window to switch). On a shared screen every window fills its place.",
-            s.SecondTarget.Fill, v => { foreach (var p in SecondScreen.All) p.SetFill(v); });
-        if (!string.IsNullOrEmpty(secondNote))
-            Controls.Add(new MyGuiControlLabel(new Vector2(labelX, y + 0.01f), text: secondNote, textScale: 0.65f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER));
+    private bool ListOpen()
+    {
+        foreach (var ctl in Controls) if (ctl is MyGuiControlCombobox combo && combo.IsOpen) return true;
+        return false;
+    }
+
+    private string secondShown;
+    private int secondLook;
+
+    /// <summary>What the page's keys tell about the windows: when it changes the page is made again.</summary>
+    private static string SecondState()
+    {
+        var hub = SecondScreen.Hub;
+        if (hub == null) return "";
+        var b = new StringBuilder().Append(SecondScreen.HasMonitor).Append(hub.Previews().Count);
+        foreach (var m in hub.All()) b.Append('|').Append(m.Name).Append(SecondScreenHub.StateOf(m));
+        return b.ToString();
+    }
+
+    /// <summary>Rows of keys as wide as the column, lit while on; the page is made again after a press.</summary>
+    private void Keys(int columns, (string Text, string Tip, bool On, Action Press)[] keys)
+    {
+        const float row = 0.04f, gap = 0.005f;
+        float w = (controlX + SliderW + 0.06f - labelX - gap * (columns - 1)) / columns;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var k = keys[i];
+            Controls.Add(new MyGuiControlButton(new Vector2(labelX + i % columns * (w + gap) + w / 2, y + i / columns * row + 0.0175f), text: new StringBuilder(k.Text), toolTip: k.Tip,
+                textScale: 0.7f, originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_CENTER,
+                onButtonClick: _ => { try { k.Press(); Plugin.SaveSettings(); } catch (Exception e) { Plugin.LogThrottled("setting failed: " + e.Message); } RecreateControls(false); })
+                { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(w, 0.035f), Checked = k.On });
+        }
+        y += (keys.Length + columns - 1) / columns * row;
     }
 
     private void AddButton(string text, string tip, float x, Action click, float width)
@@ -98,9 +142,6 @@ internal sealed partial class SettingsScreen
             { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(width - 0.006f, 0.036f) });
     }
 
-    private static float ToSharePos(int pct) => (PanelScreen.ClampShare(pct) - 10) / 60f;
-    private static int ShareAt(float pos) => (int)Math.Round(10 + Math.Max(0, Math.Min(1, pos)) * 60);
-
     private static string Short(string s, int n) => s == null || s.Length <= n ? s : s.Substring(0, Math.Max(1, n - 1)) + "\u2026";
 
     private static readonly MapColor Amber = MapColor.Rgb(0xFFB000), Blue = MapColor.Rgb(0x6EB4FF);
@@ -108,8 +149,8 @@ internal sealed partial class SettingsScreen
     /// <summary>The second screen in the preview, top right: the row of buttons, the windows as boxes (amber: these), their handles.</summary>
     private void DrawSecond()
     {
-        var tl = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(GetPosition() + new Vector2(0.06f, secondTop));
-        var br = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(GetPosition() + new Vector2(W / 2 - 0.03f, secondTop + 0.31f));
+        var tl = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(GetPosition() + new Vector2(SecondRight, secondTop));
+        var br = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(GetPosition() + new Vector2(W / 2 - 0.03f, secondTop + SecondPreviewH));
         float bw = br.X - tl.X, bh = br.Y - tl.Y;
         if (bw < 100 || bh < 80) { layoutArea = default; return; }
         float u = Math.Max(0.6f, MyGuiManager.GetFullscreenRectangle().Height / 1080f);
@@ -117,17 +158,21 @@ internal sealed partial class SettingsScreen
         var c = previewCanvas;
         try
         {
-            c.Text("THE SECOND SCREEN  -  drag a window to move it, an edge to size it; wheel: size; right-click: automatic", tl.X, tl.Y, lh * 0.8f, new MapColor(255, 190, 90, 255));
+            c.Text("Drag: move or size  \u00b7  wheel: scale  \u00b7  right-click: automatic", tl.X, tl.Y, lh * 0.8f, new MapColor(255, 190, 90, 255));
             float py = tl.Y + lh * 1.3f, ph = bh - lh * 1.3f;
             c.Rect(tl.X, py, bw, ph, new MapColor(0, 0, 0, 150));
             var hub = SecondScreen.Hub;
-            if (hub == null || !hub.Preview(out float aspect, out var bar, out var area, out var boxes))
+            var previews = hub?.Previews();
+            if (previews == null || previews.Count == 0)
             {
                 layoutArea = default;
                 layoutEditor.Set(new List<SecondScreenHub.Editor.Item>());
-                c.Text("No second screen is on (the windows open in a world).", tl.X + bw / 2, py + ph / 2 - 8 * u, 14 * u, new MapColor(200, 200, 200, 200), TextAnchor.Center);
+                c.Text(SecondScreen.HasMonitor ? "No second screen is on (the windows open in a world)." : "Needs a second monitor.", tl.X + bw / 2, py + ph / 2 - 8 * u, 14 * u, new MapColor(200, 200, 200, 200), TextAnchor.Center);
                 return;
             }
+            var screen = previews[Math.Max(0, Math.Min(layoutScreen, previews.Count - 1))];
+            float aspect = screen.Aspect;
+            var bar = screen.Bar; var area = screen.Area; var boxes = screen.Boxes;
             float dw = Math.Min(bw - 8, (ph - 8) * aspect), dh = dw / aspect;
             float ox = (float)Math.Round(tl.X + (bw - dw) / 2), oy = (float)Math.Round(py + (ph - dh) / 2);
             c.Rect(ox, oy, dw, dh, new MapColor(10, 12, 16, 230));
@@ -173,8 +218,14 @@ internal sealed partial class SettingsScreen
     private void SecondInput()
     {
         var input = MyInput.Static;
+        // a window opens or closes a moment after its key is pressed, and a monitor comes into use: the keys follow
+        if (++secondLook % 30 == 0 && input != null && !input.IsLeftMousePressed() && !layoutEditor.Busy && !ListOpen() && SecondState() != secondShown)
+        {
+            RecreateControls(false);
+            return;
+        }
         if (input == null || layoutArea.Width <= 0 || layoutArea.Height <= 0) { layoutHover = null; return; }
-        foreach (var ctl in Controls) if (ctl is MyGuiControlCombobox combo && combo.IsOpen) return;
+        if (ListOpen()) return;
         var m = Mouse();
         float fx = (m.X - layoutArea.X) / layoutArea.Width, fy = (m.Y - layoutArea.Y) / layoutArea.Height;
         float hx = 6f / layoutArea.Width, hy = 6f / layoutArea.Height;

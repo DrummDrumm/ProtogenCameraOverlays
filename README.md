@@ -216,22 +216,24 @@ HUD (Tab), under menus and under a Star Map's full-screen map, like the rest of 
 ## On a second screen
 
 The **2nd Screen** tab puts up to three windows on another monitor. They share it with the other Protogen plugins'
-second-screen windows (System Map, Damage Control, Docking Solutions, Virtual Displays): one row of buttons across the
-top shows or hides each window, and the same layout editor moves and sizes them. Each window is off until you turn it
-on.
+second-screen windows (3D Star Map, Route Planner, Damage Control, Docking Solutions, Virtual Displays): one row of
+buttons across the top shows or hides each window, and the same layout editor moves and sizes them. Each window is off
+until you switch it on under **Windows**, which lists every plugin's windows. They need a second monitor and never open
+on the one the game is on.
 
 - **Target View**: Target View's own picture of your locked target, copied from the game (5 to 30 times a second,
-  **Picture rate**), with the overlay over it. Under **It shows**, each part is on or off by itself: the target
+  **Picture rate**), with the overlay over it. Under **Target View shows**, each part is on or off by itself: the target
   picture, the overlay marks, the range, the fire control lines, the painted point, the railgun aim gauge, the railgun
   ready notice and the weapon icons. The look (theme, style, icon style, letters, ammo bars) is the Settings tab's
   for Target View. The picture is only as sharp as Target View's window in the game, so make that bigger for a
-  sharper one; it needs Target View showing a target. **Hide until locked** keeps the window away until it does.
+  sharper one; it needs Target View showing a target. With its key under **Hide until needed** on, the window stays away until it does.
 - **Weapon Status**: an icon per weapon, as large as the window fits.
 - **Ammo on Board**: the ammo your weapons load and how much of it is on board, as large as the window fits.
-  **Hide until in a ship** keeps either away until you control a ship with weapons.
+  **Hide until needed** keeps either away until you control a ship with weapons.
 
-**Monitor** and **Fill their place** apply to all three. The tab's preview shows the whole second screen with every
-plugin's window as a box (these amber, the others blue): drag a box to move it, an edge or corner to size it, the wheel
+Each window has its own **Monitor** setting; **Fill their place** applies to all three. Windows get a size that suits
+what they show and snap to a grid. With more than one monitor to use, a strip above each window sends it to the previous
+or next one, or hides it. The tab's preview shows a whole second screen (one at a time) with every plugin's window as a box (these amber, the others blue): drag a box to move it, an edge or corner to size it, the wheel
 to scale it, right-click for its automatic place; **Edit on 2nd screen** does it on the monitor itself. The windows
 never take the focus from the game, and a touch on them doesn't steer the ship. Block-preview icons are drawn as
 silhouettes there (the game's icon pictures stay in the game).
@@ -309,8 +311,8 @@ offline checks and renders the previews. The third copies the Interim build to P
   mod API), `Targeting.cs` (fire control settings, the painted point, the weapons and ammo for the HUD strips), `SettingsScreen.cs`, `HudAreas.cs` (its part
   in the shared HUD areas; `HudAreasApi.cs` and `HudAreasVanilla.cs` are copied from Virtual Displays),
   `SecondScreen.cs` and `SettingsSecond.cs` (the second-screen windows and their tab), `TargetGrab.cs` (copies Target
-  View's picture for them) and `SecondScreenHub.cs` (the shared Protogen second screen, copied unchanged but for its
-  namespace).
+  View's picture for them) and `SecondScreenHub.cs` with `SecondScreenKeys.cs` (the shared Protogen second screen, copied unchanged but
+  for their namespace).
 - `Tests/` is the offline check and preview renderer.
 
 ## Changes

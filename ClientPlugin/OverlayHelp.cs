@@ -31,11 +31,12 @@ internal static class OverlayHelp
             "- Turn either off with HUD strips on the Settings tab. Drag them in the Target View preview to move them."),
 
         ("SECOND SCREEN",
-            "- The 2nd Screen tab puts up to three windows on another monitor, shared with the other Protogen plugins' second-screen windows: Target View, Weapon Status and Ammo on Board. Turn each on by itself.\n" +
-            "- Target View shows Target View's picture of your locked target with the overlay over it. Under It shows, turn each part on or off: the picture, the marks, range, fire control lines, painted point, aim gauge, ready notice and weapon icons.\n" +
+            "- The 2nd Screen tab puts up to three windows on another monitor, shared with the other Protogen plugins' windows: Target View, Weapon Status and Ammo on Board. Switch any window on or off under Windows. They never open on the monitor the game is on.\n" +
+            "- Target View shows Target View's picture of your locked target with the overlay over it. Under Target View shows, switch each part on or off.\n" +
             "- The picture is as sharp as Target View's window in the game. It needs Target View showing a target.\n" +
-            "- Hide until locked or Hide until in a ship keeps a window away until it has something to show. The buttons along the top of the second screen show or hide each window for now.\n" +
-            "- Drag the windows in the tab's preview, or use Edit on 2nd screen, to move and size them."),
+            "- Hide until needed keeps a window away until it has something to show. The buttons along the top of the second screen show or hide each window for now.\n" +
+            "- With two or more monitors to use, the strip above each window sends it to the previous or next one, or hides it.\n" +
+            "- Drag the windows in the tab's preview, or use Edit on 2nd screen, to move and size them. They snap to a grid."),
 
         ("MOVING THINGS",
             "- The preview is your whole screen. Pick Camera view or Target View above it, then drag the frame to move it or its corner to resize it.\n" +

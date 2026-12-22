@@ -14,7 +14,7 @@ using Rectangle = System.Drawing.Rectangle;
 namespace ProtogenCameraOverlays;
 
 /// <summary>
-/// Camera Overlays on the shared Protogen second screen (<see cref="SecondScreenHub"/>, with the System Map, Damage
+/// Camera Overlays on the shared Protogen second screen (<see cref="SecondScreenHub"/>, with the 3D Star Map, Damage
 /// Control, Docking Solutions and Virtual Displays): three windows, each on or off on its own (the 2nd Screen tab):
 ///   Target View    Target View's picture of the locked target, copied from the game (<see cref="TargetGrab"/>), with the
 ///                  overlay's parts over it, each shown or hidden (<see cref="TargetParts"/>);
@@ -26,9 +26,9 @@ namespace ProtogenCameraOverlays;
 /// </summary>
 internal static class SecondScreen
 {
-    public static readonly SecondPanel Target = new SecondPanel(PanelKind.Target, "Target View", 40);
-    public static readonly SecondPanel Weapons = new SecondPanel(PanelKind.Weapons, "Weapon Status", 41);
-    public static readonly SecondPanel Ammo = new SecondPanel(PanelKind.Ammo, "Ammo on Board", 42);
+    public static readonly SecondPanel Target = new SecondPanel(PanelKind.Target, "Target View", 50);
+    public static readonly SecondPanel Weapons = new SecondPanel(PanelKind.Weapons, "Weapon Status", 51);
+    public static readonly SecondPanel Ammo = new SecondPanel(PanelKind.Ammo, "Ammo on Board", 52);
     public static readonly SecondPanel[] All = { Target, Weapons, Ammo };
 
     /// <summary>The hub of the first window, for the settings tab's preview of the whole screen (null before Load).</summary>
@@ -49,9 +49,18 @@ internal static class SecondScreen
         TargetGrab.Free();
     }
 
+    /// <summary>There is a monitor for them: any but the one the game is on (looked up twice a second).</summary>
+    public static bool HasMonitor { get; private set; }
+    private static double nextMonitors;
+
     /// <summary>Every frame, from Plugin.Update (in a world or not).</summary>
     public static void Update()
     {
+        if (Plugin.Now >= nextMonitors || Plugin.Now < nextMonitors - 1)
+        {
+            nextMonitors = Plugin.Now + 0.5;
+            try { HasMonitor = SecondScreenHub.Available; } catch { HasMonitor = false; }
+        }
         foreach (var p in All) p.Update();
         var s = Plugin.Settings;
         TargetGrab.Fps = s.SecondFps;
@@ -60,27 +69,6 @@ internal static class SecondScreen
 
     /// <summary>Lay the shared screen out again now (a box was moved or sized in the settings).</summary>
     public static void Relayout() { foreach (var p in All) p.Replace(); }
-
-    /// <summary>The monitors, for the setting: "Auto" then each screen.</summary>
-    public static List<string> ScreenNames()
-    {
-        var l = new List<string> { "Auto (the first one that isn't the main one)" };
-        try
-        {
-            var all = Screen.AllScreens;
-            for (int i = 0; i < all.Length; i++) l.Add("Screen " + (i + 1) + ": " + all[i].Bounds.Width + "x" + all[i].Bounds.Height + (all[i].Primary ? " (main)" : ""));
-        }
-        catch { }
-        return l;
-    }
-
-    /// <summary>Each monitor's DeviceName, in the order of <see cref="ScreenNames"/> (after Auto).</summary>
-    public static List<string> Devices()
-    {
-        var l = new List<string>();
-        try { foreach (var s in Screen.AllScreens) l.Add(s.DeviceName); } catch { }
-        return l;
-    }
 
     /// <summary>A copy of the weapons' arrays: the window paints on its own thread while the game thread refills them.</summary>
     public static TargetInfo Detach(TargetInfo v)
@@ -105,12 +93,15 @@ internal sealed class SecondPanel
     private PanelWindow win;
     private volatile PanelWindow opened;
     private volatile bool opening, openFailed, unloaded;
+    /// <summary>The place the hub gave it last (its monitor's name null: none yet).</summary>
+    private string placeDevice;
+    private Rectangle place;
 
     public SecondPanel(PanelKind kind, string name, int order) { Kind = kind; HubName = name; this.order = order; }
 
     public SecondScreenHub Hub => hub;
     private PanelScreen Cfg => Plugin.Settings.Panel(Kind);
-    public bool Wanted => Cfg.On && Plugin.Settings.Enabled;
+    public bool Wanted => Cfg.On && Plugin.Settings.Enabled && SecondScreen.HasMonitor;
     public bool IsOpen => win != null && !win.Gone;
     private bool Full => IsOpen && win.Full;
 
@@ -142,6 +133,9 @@ internal sealed class SecondPanel
             case "Auto": return c.Auto;
             case "Monitor": return c.Monitor ?? "";
             case "Device": return CurrentDevice();
+            // its shape (width over height) and how much room it wants beside the others, where it is placed automatically
+            case "Aspect": return Kind == PanelKind.Target ? 1.4f : Kind == PanelKind.Weapons ? 2.6f : 1.4f;
+            case "Weight": return Kind == PanelKind.Target ? 2.5f : Kind == PanelKind.Weapons ? 1.2f : 1.3f;
             default: return null;
         }
     }
@@ -162,7 +156,15 @@ internal sealed class SecondPanel
     public void SetShare(int pct) { Cfg.Share = PanelScreen.ClampShare(pct); Plugin.SaveSettings(); Replace(); }
     public void SetFill(bool fill) { Cfg.Fill = fill; Plugin.SaveSettings(); if (IsOpen && win.Full != fill && !sharedNow) win.SetFull(fill); Replace(); }
     public void SetAuto(bool auto) { hidden = false; upUntil = 0; Cfg.Auto = auto; Plugin.SaveSettings(); }
-    public void SetMonitor(string device) { Cfg.Monitor = (device ?? "").Trim(); Plugin.SaveSettings(); Replace(); }
+
+    public void SetMonitor(string device)
+    {
+        Cfg.Monitor = (device ?? "").Trim();
+        Plugin.SaveSettings();
+        placeDevice = null;
+        if (IsOpen && !win.Full && Monitor() is SecondScreenHub.Mon m && m.Device != Screen.FromRectangle(win.Area).DeviceName) win.SendTo(Bounds(m));
+        Replace();
+    }
 
     /// <summary>The hub's button: show or hide the window (not saved).</summary>
     public void SetShown(bool on)
@@ -172,11 +174,6 @@ internal sealed class SecondPanel
         if (!on) Close();
     }
 
-    public string State => !Wanted ? "off"
-        : Cfg.Auto && !needed && !IsOpen && MySession.Static != null ? "on, hidden until needed"
-        : hidden ? "on, hidden (its button at the top of the second screen shows it)"
-        : IsOpen ? "on" : "on (opens in a world)";
-
     /// <summary>Place it again at once (its monitor or the layout changed).</summary>
     public void Replace() { hub?.Replaced(); nextPlace = 0; nextLead = 0; }
 
@@ -184,32 +181,28 @@ internal sealed class SecondPanel
     {
         try
         {
-            if (IsOpen) { var d = Screen.FromRectangle(win.Area).DeviceName; if (!string.IsNullOrEmpty(d)) return d; }
-            return Monitor().DeviceName;
+            if (IsOpen) { var d = Screen.FromRectangle(win.Area).DeviceName; if (!string.IsNullOrEmpty(d) && d != SecondScreenHub.GameDevice) return d; }
+            return Monitor()?.Device ?? "";
         }
         catch { return ""; }
     }
 
-    /// <summary>The monitor it goes on: the setting's, else the first that isn't the main one, else the main one.</summary>
-    private Screen Monitor()
-    {
-        var all = Screen.AllScreens;
-        string want = Cfg.Monitor;
-        foreach (var s in all) if (s.DeviceName == want) return s;
-        foreach (var s in all) if (!s.Primary) return s;
-        return Screen.PrimaryScreen;
-    }
+    /// <summary>The monitor it goes on: the setting's, else the first there is; never the game's. Null: none.</summary>
+    private SecondScreenHub.Mon Monitor() => SecondScreenHub.Pick(Cfg.Monitor);
+    private static Rectangle Bounds(SecondScreenHub.Mon m) => new Rectangle(m.Bounds.X, m.Bounds.Y, m.Bounds.W, m.Bounds.H);
 
     // ---- the window
 
     private void Open()
     {
         if (opening || openFailed || unloaded) return;
+        var mon = Monitor();
+        if (mon == null) return;
         opening = true;
         try
         {
-            bool fill = Screen.AllScreens.Length > 1 && (sharedNow || Cfg.Fill);
-            var at = Monitor().Bounds;
+            bool fill = sharedNow || Cfg.Fill;
+            var at = fill && hub.Placed && placeDevice != null ? place : Bounds(mon);   // in its place from the start when it has one
             string title = "Camera Overlays - " + HubName;
             var kind = Kind;
             var t = new Thread(() =>
@@ -237,7 +230,9 @@ internal sealed class SecondPanel
 
     private void PlaceFromHub(string device, int x, int y, int w, int h)
     {
-        if (IsOpen && (win.Full || sharedNow)) win.Place(new Rectangle(x, y, w, h));
+        placeDevice = device;
+        place = new Rectangle(x, y, w, h);
+        if (IsOpen && (win.Full || sharedNow)) win.Place(place);
     }
 
     /// <summary>Whether it has something to show now: a target in Target View, or a ship with weapons under you.</summary>
@@ -279,7 +274,7 @@ internal sealed class SecondPanel
             if (!Wanted || !inWorld)
             {
                 openFailed = false;
-                if (!inWorld) { hidden = false; upUntil = 0; }
+                if (!inWorld) { hidden = false; upUntil = 0; placeDevice = null; }
                 if (win != null) Close();
                 Lead();
                 return;
@@ -297,7 +292,7 @@ internal sealed class SecondPanel
             // a double-click is kept as the Fill setting, except on a shared screen, where every window fills its place
             if (win.TakeToggled() && !sharedNow && Cfg.Fill != win.Full) { Cfg.Fill = win.Full; Plugin.SaveSettings(); Replace(); }
             Lead();
-            if (!hub.Placed && now >= nextPlace && win.Full) { nextPlace = now + 0.5; win.Place(Monitor().Bounds); }
+            if (now >= nextPlace) { nextPlace = now + 0.5; KeepPlace(); }
             double every = Kind == PanelKind.Target ? 1.0 / Math.Max(5, Math.Min(30, Plugin.Settings.SecondFps)) : 0.25;
             if (now - lastFrame < every) return;
             lastFrame = now;
@@ -306,22 +301,36 @@ internal sealed class SecondPanel
         catch (Exception e) { Plugin.LogThrottled("second screen failed: " + e.Message); }
     }
 
+    /// <summary>
+    /// Twice a second: the window where it belongs. The hub passes an unchanged place on only once, and it can come before
+    /// the window is ready, so it is given again. A normal window dragged onto the game's monitor goes back once let go.
+    /// </summary>
+    private void KeepPlace()
+    {
+        if (win.Full)
+        {
+            if (hub.Placed) { if (placeDevice != null) win.Place(place); }
+            else if (Monitor() is SecondScreenHub.Mon m) win.Place(Bounds(m));
+        }
+        else if (Control.MouseButtons == MouseButtons.None && Screen.FromRectangle(win.Area).DeviceName == SecondScreenHub.GameDevice && Monitor() is SecondScreenHub.Mon back)
+            win.SendTo(Bounds(back));
+    }
+
     /// <summary>When one of these windows leads the second screen (no other plugin's there): lay it out twice a second.</summary>
     private void Lead()
     {
         double now = Plugin.Now;
         if (now < nextLead) return;
         nextLead = now + 0.5;
-        sharedNow = hub.Shared;
+        sharedNow = Wanted && hub.Shared;
         if (IsOpen)
         {
-            bool fill = sharedNow || (Cfg.Fill && Screen.AllScreens.Length > 1);
+            bool fill = sharedNow || Cfg.Fill;
             if (win.Full != fill) win.SetFull(fill);
         }
-        if (!hub.Leads()) { hub.EndLead(); return; }
-        var scr = Monitor();
-        var b = scr.Bounds;
-        hub.Lead(scr.DeviceName, b.X, b.Y, b.Width, b.Height, "right", false);
+        var mon = Wanted && hub.Leads() ? Monitor() : null;
+        if (mon == null) { hub.EndLead(); return; }
+        hub.Lead(mon.Device, mon.Bounds.X, mon.Bounds.Y, mon.Bounds.W, mon.Bounds.H, "right", false);
     }
 
     private static readonly Links.TargetShot unitShot = new Links.TargetShot { X = 0, Y = 0, W = 1, H = 1 };
@@ -433,6 +442,21 @@ internal sealed class PanelWindow : Form
     {
         if (SecondScreenHub.PointerMessage(this, ref m, null)) return;
         base.WndProc(ref m);
+    }
+
+    /// <summary>A normal window onto this monitor, at its size.</summary>
+    public void SendTo(Rectangle monitor)
+    {
+        try
+        {
+            BeginInvoke(new Action(() =>
+            {
+                if (full) return;
+                int w = Math.Min(Width, monitor.Width - 40), h = Math.Min(Height, monitor.Height - 40);
+                Bounds = new Rectangle(monitor.X + (monitor.Width - w) / 2, monitor.Y + (monitor.Height - h) / 2, w, h);
+            }));
+        }
+        catch { }
     }
 
     public void SetFull(bool on)
