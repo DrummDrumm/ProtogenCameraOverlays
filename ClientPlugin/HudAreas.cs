@@ -8,8 +8,9 @@ namespace ProtogenCameraOverlays;
 
 /// <summary>
 /// Camera Overlays' part in the shared HUD areas (<see cref="HudAreasApi"/>): where it last drew its own panels on the
-/// screen, for the other plugins' settings previews, and theirs for its own preview. Its panels are the gun lines in
-/// the corner of a camera's view and the weapon icons under Target View's window; both are reported where they were
+/// screen, for the other plugins' settings previews, and theirs for its own preview. Its lasting panels are the HUD
+/// strips (weapons, and ammo on board), movable from Virtual Displays' HUD tab; its temporary ones are the gun lines in
+/// the corner of a camera's view and the weapon icons under Target View's window. All are reported where they were
 /// last drawn, shown while they are being drawn and hidden otherwise.
 /// </summary>
 internal static class HudAreas
@@ -20,8 +21,41 @@ internal static class HudAreas
     /// frame isn't a HUD part, it's only up while a camera is picked for the full screen.</summary>
     public const string Frame = "Camera view frame", WindowName = "Target View window";
     private const string Window = WindowName + "|Target View Settings (Pulsar's plugin list, Target View, Config), or drag it in Camera Overlays settings";
-    private static readonly List<MyTuple<string, Vector4, bool>> none = new List<MyTuple<string, Vector4, bool>>();
-    private static List<MyTuple<string, Vector4, bool>> None() => none;
+    /// <summary>The HUD strips: up whenever the ship is flown, so reported as lasting areas (where they were last drawn,
+    /// else where they'll go at a typical size).</summary>
+    public const string StripName = "Weapon strip", AmmoName = "Ammo on board";
+    private static readonly List<MyTuple<string, Vector4, bool>> lasting = new List<MyTuple<string, Vector4, bool>>(2);
+    private static Vector4 stripRect, ammoRect;
+    private static long stripTick, ammoTick;
+
+    private static List<MyTuple<string, Vector4, bool>> Lasting()
+    {
+        lasting.Clear();
+        if (Sandbox.Game.World.MySession.Static == null) return lasting;
+        var s = Plugin.Settings;
+        if (!s.Enabled) return lasting;
+        if (s.WeaponStrip) lasting.Add(MyTuple.Create(StripName, StripPlace(false), Recent(stripTick)));
+        if (s.AmmoTotals) lasting.Add(MyTuple.Create(AmmoName, StripPlace(true), Recent(ammoTick)));
+        return lasting;
+    }
+
+    /// <summary>A strip's place as fractions of the display: its last drawn size about its anchor now (a typical size if
+    /// it hasn't been drawn yet).</summary>
+    public static Vector4 StripPlace(bool ammo)
+    {
+        var s = Plugin.Settings;
+        var last = ammo ? ammoRect : stripRect;
+        float w = last.Z > 0 ? last.Z : ammo ? 0.1f : 0.16f, h = last.W > 0 ? last.W : ammo ? 0.06f : 0.04f;
+        float x = ammo ? s.AmmoX : s.StripX, y = ammo ? s.AmmoY : s.StripY;
+        return new Vector4(x - w / 2, y - h, w, h);
+    }
+
+    /// <summary>A HUD strip was drawn here (pixels on a screen w x h).</summary>
+    public static void DrewStrip(bool ammo, Box b, float w, float h)
+    {
+        if (ammo) { ammoRect = Frac(b, w, h); ammoTick = Stopwatch.GetTimestamp(); }
+        else { stripRect = Frac(b, w, h); stripTick = Stopwatch.GetTimestamp(); }
+    }
     private static HudAreasApi api;
     private static readonly List<MyTuple<string, Vector4, bool>> mine = new List<MyTuple<string, Vector4, bool>>(2);
     private static Vector4 gunRect, iconRect, windowRect;
@@ -32,8 +66,8 @@ internal static class HudAreas
     {
         try
         {
-            // nothing of ours stays on the HUD: everything is temporary, up only while it's drawn
-            if (api == null) api = new HudAreasApi("Camera Overlays", None, "Camera Overlays settings (Ctrl+Alt+O)", Mine, Move);
+            // the HUD strips stay while the ship is flown; the rest is temporary, up only while it's drawn
+            if (api == null) api = new HudAreasApi("Camera Overlays", Lasting, "Camera Overlays settings (Ctrl+Alt+O)", Mine, Move);
             api.Load();
         }
         catch (Exception e) { Plugin.LogThrottled("HUD areas link failed: " + e.Message); }
@@ -59,6 +93,12 @@ internal static class HudAreas
         int bar = name?.IndexOf('|') ?? -1;
         if (bar >= 0) name = name.Substring(0, bar);
         if (name == Frame) { Plugin.Settings.SetCameraFrame(rect.X, rect.Y, rect.Z, rect.W); Plugin.SaveSettings(); }
+        else if (name == StripName || name == AmmoName)
+        {
+            // placed by the middle of the bottom edge; the size is the strip's own
+            Plugin.Settings.SetStrip(name == AmmoName, rect.X + rect.Z / 2, rect.Y + rect.W);
+            Plugin.SaveSettings();
+        }
         else if (name == WindowName && Links.MoveTargetView(rect)) windowRect = rect;
     }
 

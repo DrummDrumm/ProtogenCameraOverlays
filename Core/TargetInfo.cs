@@ -223,7 +223,12 @@ public struct TargetInfo
     /// Returns the height they take; with <paramref name="measure"/> nothing is drawn.
     /// </summary>
     public static float DrawIcons(IMapCanvas c, float left, float top, float width, float u, TargetInfo v, bool labels = false, int style = Plain, bool measure = false)
+        => DrawIcons(c, left, top, width, u, v, labels, style, measure, out _);
+
+    /// <summary>The same, giving the width of their backing too (centred in <paramref name="width"/>).</summary>
+    public static float DrawIcons(IMapCanvas c, float left, float top, float width, float u, TargetInfo v, bool labels, int style, bool measure, out float drawnWidth)
     {
+        drawnWidth = 0;
         bool shapes = style != Plain;
         int n = v.IconStates == null || v.IconKinds == null ? 0 : Math.Min(v.IconCount, Math.Min(v.IconStates.Length, v.IconKinds.Length));
         if (n <= 0 || width <= 8) return 0;
@@ -257,6 +262,7 @@ public struct TargetInfo
         int rows = split ? runs : 1;
         float most = split ? longest * step - size * (spread - 1) : n * step - size * (spread - 1) + (runs - 1) * size;
         float back = Math.Min(width, most + 2 * pad), height = rows * rowH + (rows + 1) * gapY;
+        drawnWidth = back;
         if (measure) return height;
         c.Rect(left + (width - back) / 2, top, back, height, new MapColor(0, 0, 0, 150));
         float y = top + gapY + nameH + size / 2;

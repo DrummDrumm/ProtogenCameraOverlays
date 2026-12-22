@@ -4,7 +4,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Sandbox.Game.Entities;
+using Sandbox.Definitions;
 using Sandbox.Game.Entities.Cube;
+using VRage;
+using VRage.Game;
 using Sandbox.Game.World;
 using VRageMath;
 
@@ -47,6 +50,13 @@ internal static class Targeting
         public float[] IconAmmo = new float[MaxIcons];
         public bool[] IconLoading = new bool[MaxIcons];
         public int IconCount;
+        // the magazine each weapon loads now (null: energy, or not known), and how many it loads at once
+        public readonly List<MyAmmoMagazineDefinition> Mags = new List<MyAmmoMagazineDefinition>();
+        public readonly List<int> MagsToLoad = new List<int>();
+        // the ammo on board, per kind loaded, counted now and then
+        public AmmoLine[] Ammo = new AmmoLine[4];
+        public int AmmoCount;
+        public double NextStock;
     }
 
     private static readonly ConditionalWeakTable<MyCubeGrid, Ship> ships = new ConditionalWeakTable<MyCubeGrid, Ship>();
@@ -109,6 +119,7 @@ internal static class Targeting
         {
             ship.NextRead = now + 0.5;
             controls.Clear(); subs.Clear(); ship.Painter = false;
+            ship.Mags.Clear(); ship.MagsToLoad.Clear();
             for (int k = 0; k < 3; k++) { kindControls[k].Clear(); kindSubs[k].Clear(); ship.Groups[k] = default(TargetInfo.Group); }
             if (states.Length < ship.Weapons.Count)
             {
@@ -118,6 +129,7 @@ internal static class Targeting
             for (int i = 0; i < ship.Weapons.Count; i++)
             {
                 states[i] = GunState.None; heats[i] = marks[i] = 0; hots[i] = false; ammos[i] = -1; loadings[i] = false;
+                ship.Mags.Add(MagOf(ship.Weapons[i], out int perLoad)); ship.MagsToLoad.Add(perLoad);
                 var set = F(F(F(F(F(ship.Weapons[i], "Data"), "Repo"), "Values"), "Set"), "Overrides");
                 string control = F(set, "Control")?.ToString(), sub = F(set, "SubSystem")?.ToString();
                 controls.Add(control); subs.Add(sub);
@@ -215,6 +227,18 @@ internal static class Targeting
         return true;
     }
 
+    /// <summary>The magazine a weapon loads now (WeaponCore's active ammo), and how many it loads at once; null for
+    /// energy ammo, or when it can't be read.</summary>
+    private static MyAmmoMagazineDefinition MagOf(object comp, out int perLoad)
+    {
+        perLoad = 1;
+        if (!(F(F(comp, "Platform"), "Weapons") is IList weapons) || weapons.Count == 0) return null;
+        var aConst = F(F(F(weapons[0], "ActiveAmmoDef"), "AmmoDef"), "Const");
+        if (aConst == null || F(aConst, "EnergyAmmo") is bool energy && energy) return null;
+        if (F(aConst, "MagsToLoad") is int mags && mags > 0) perLoad = mags;
+        return F(aConst, "MagazineDef") as MyAmmoMagazineDefinition;
+    }
+
     /// <summary>
     /// A weapon's heat from WeaponCore's component on its block: its share of the heat at which it overheats, whether
     /// heat is slowing its fire, whether it has overheated, and the level worth marking (where the slowing starts, or
@@ -275,6 +299,102 @@ internal static class Targeting
             Plugin.Log("targeting readout failed and is off until restart: " + e);
         }
         return v;
+    }
+
+    /// <summary>
+    /// The ship's weapons for the HUD strip: their icons, states, ammo and heat, as under the target window. False when
+    /// the ship has none (or they can't be read).
+    /// </summary>
+    public static bool Strip(MyCubeGrid grid, double now, out TargetInfo info)
+    {
+        info = default(TargetInfo);
+        if (failed || grid == null || grid.MarkedForClose) return false;
+        try
+        {
+            var ship = Look(grid, now);
+            if (ship.IconCount <= 0) return false;
+            info.Weapons = ship.Weapons.Count;
+            info.IconStates = ship.IconStates; info.IconKinds = ship.IconKinds; info.IconCount = ship.IconCount;
+            info.IconHeat = ship.IconHeat; info.IconMark = ship.IconMark; info.IconHot = ship.IconHot; info.IconTextures = ship.IconTextures;
+            info.IconLabels = ship.IconLabels; info.IconAmmo = ship.IconAmmo; info.IconLoading = ship.IconLoading;
+            return true;
+        }
+        catch (Exception e)
+        {
+            failed = true;
+            Plugin.Log("targeting readout failed and is off until restart: " + e);
+        }
+        return false;
+    }
+
+    private static readonly List<MyCubeGrid> linked = new List<MyCubeGrid>();
+    private static readonly List<MyDefinitionId> stockIds = new List<MyDefinitionId>();
+
+    /// <summary>
+    /// The ammo the ship's weapons load now and how much of each is on board: every inventory on the ship and the grids
+    /// fixed to it by rotors, pistons and hinges (not ships docked by connector), the weapons' own included. Counted once a
+    /// second. False when no weapon loads anything (no weapons, or energy weapons only).
+    /// </summary>
+    public static bool Stock(MyCubeGrid grid, double now, out AmmoLine[] lines, out int count)
+    {
+        lines = null; count = 0;
+        if (failed || grid == null || grid.MarkedForClose) return false;
+        try
+        {
+            var ship = Look(grid, now);
+            if (now >= ship.NextStock || now < ship.NextStock - 5)
+            {
+                ship.NextStock = now + 1;
+                ship.AmmoCount = 0;
+                stockIds.Clear();
+                for (int i = 0; i < ship.Mags.Count; i++)
+                {
+                    var mag = ship.Mags[i];
+                    if (mag == null) continue;
+                    int at = stockIds.IndexOf(mag.Id);
+                    if (at < 0)
+                    {
+                        at = stockIds.Count; stockIds.Add(mag.Id);
+                        if (ship.Ammo.Length <= at) Array.Resize(ref ship.Ammo, at * 2);
+                        ship.Ammo[at] = new AmmoLine { Name = mag.DisplayNameText };
+                    }
+                    ship.Ammo[at].Users++;
+                    ship.Ammo[at].Low += ship.MagsToLoad[i];
+                }
+                ship.AmmoCount = stockIds.Count;
+                if (ship.AmmoCount > 0)
+                {
+                    var counts = new MyFixedPoint[ship.AmmoCount];
+                    linked.Clear();
+                    MyCubeGridGroups.Static?.Mechanical.GetGroupNodes(grid, linked);
+                    if (linked.Count == 0) linked.Add(grid);
+                    foreach (var g in linked)
+                    {
+                        if (g == null || g.MarkedForClose) continue;
+                        foreach (var block in g.GetFatBlocks())
+                        {
+                            if (block == null || !block.HasInventory) continue;
+                            for (int k = 0; k < block.InventoryCount; k++)
+                            {
+                                var inv = block.GetInventory(k);
+                                if (inv == null) continue;
+                                for (int a = 0; a < ship.AmmoCount; a++) counts[a] += inv.GetItemAmount(stockIds[a]);
+                            }
+                        }
+                    }
+                    linked.Clear();
+                    for (int a = 0; a < ship.AmmoCount; a++) ship.Ammo[a].Count = (int)counts[a];
+                }
+            }
+            lines = ship.Ammo; count = ship.AmmoCount;
+            return count > 0;
+        }
+        catch (Exception e)
+        {
+            failed = true;
+            Plugin.Log("targeting readout failed and is off until restart: " + e);
+        }
+        return false;
     }
 
     /// <summary>The point the player painted, as WeaponCore holds it: which grid, and where on it (metres along the grid's axes).</summary>

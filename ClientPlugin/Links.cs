@@ -22,6 +22,8 @@ internal static class Links
     private static int tries;
     public static bool CameraLcdFound { get; private set; }
     public static bool TargetViewFound { get; private set; }
+    /// <summary>Target View hands out its picture's texture (the second screen can show the picture).</summary>
+    public static bool PictureFound { get; private set; }
 
     // Camera LCD
     private static FieldInfo tssLcd, tssComponent, tssCamera;
@@ -98,7 +100,11 @@ internal static class Links
             tvView = tv.GetField("_lastViewMatrix", any); tvProj = tv.GetField("_lastProjMatrix", any); tvDrawnAt = tv.GetField("_lastTargetPos", any);
             tvSettings = tvPlugin?.GetProperty("Settings", any);
             tvBorder = tvSettings?.PropertyType.GetProperty("BorderThickness");
-            harmony.Patch(draw, postfix: new HarmonyMethod(typeof(Links), nameof(TargetViewDrawn)));
+            // the version that hands out its picture's texture: the second screen can copy it
+            var dp = draw.GetParameters();
+            bool texture = dp[1].Name == "targetViewTexture" && dp[1].ParameterType.IsByRef && !dp[1].ParameterType.GetElementType().IsValueType;
+            harmony.Patch(draw, postfix: new HarmonyMethod(typeof(Links), texture ? nameof(TargetViewDrawnPicture) : nameof(TargetViewDrawn)));
+            PictureFound = texture;
             Plugin.Log("linked to Target View.");
         }
         catch (Exception e) { Plugin.Log("can't link to Target View: " + e); }
@@ -162,6 +168,13 @@ internal static class Links
     {
         if (!__result || __instance == null) return;
         try { LcdFeeds.Drawn(__instance); } catch (Exception e) { Plugin.LogThrottled("LCD overlay failed: " + e); }
+    }
+
+    private static void TargetViewDrawnPicture(bool __result, object targetViewTexture, MyViewport targetViewViewport)
+    {
+        TargetViewDrawn(__result, targetViewViewport);
+        if (!__result) return;
+        try { TargetGrab.Grab(targetViewTexture, targetViewViewport); } catch (Exception e) { Plugin.LogThrottled("second screen picture failed: " + e.Message); }
     }
 
     private static void TargetViewDrawn(bool __result, MyViewport targetViewViewport)

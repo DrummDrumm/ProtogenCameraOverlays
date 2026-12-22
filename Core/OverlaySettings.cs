@@ -82,6 +82,30 @@ public sealed class OverlaySettings
     public static readonly float[] DefCam = { 0.14f, 0.1f, 0.72f, 0.74f };
     /// <summary>The smallest the camera frame can be made (fraction of the display each way).</summary>
     public const float MinCam = 0.2f;
+    /// <summary>On the HUD while flying the ship: a strip with an icon per weapon (its state, ammo and heat), and a panel
+    /// of the ammo the ship's weapons load and how much of it is on board. Each is placed by the middle of its bottom edge
+    /// (fractions of the display), above the toolbar by default; dragged in the settings preview.</summary>
+    public bool WeaponStrip = true, AmmoTotals = true;
+    public float StripX = DefStrip[0], StripY = DefStrip[1], AmmoX = DefAmmo[0], AmmoY = DefAmmo[1];
+    public static readonly float[] DefStrip = { 0.5f, 0.875f }, DefAmmo = { 0.5f, 0.82f };
+    /// <summary>The windows on the shared Protogen second screen: Target View's picture with its overlay, the weapon icons,
+    /// and the ammo on board. Each is off by default.</summary>
+    public PanelScreen SecondTarget = new PanelScreen(40), SecondWeapons = new PanelScreen(20), SecondAmmo = new PanelScreen(20);
+    /// <summary>What the second screen's Target View window shows, each part on its own.</summary>
+    public TargetParts SecondShows = TargetParts.All;
+    /// <summary>How often the second screen's Target View window takes a new picture (5 to 30 a second).</summary>
+    public int SecondFps = 15;
+
+    /// <summary>A second-screen window's settings.</summary>
+    public PanelScreen Panel(PanelKind k) => k == PanelKind.Target ? SecondTarget : k == PanelKind.Weapons ? SecondWeapons : SecondAmmo;
+
+    /// <summary>Puts a HUD strip's anchor (the middle of its bottom edge) at x, y, kept on the display.</summary>
+    public void SetStrip(bool ammo, float x, float y)
+    {
+        if (float.IsNaN(x + y)) return;
+        x = Math.Max(0f, Math.Min(1f, x)); y = Math.Max(0.02f, Math.Min(1f, y));
+        if (ammo) { AmmoX = x; AmmoY = y; } else { StripX = x; StripY = y; }
+    }
 
     /// <summary>Puts the camera frame at that rect (fractions), kept on the display and no smaller than <see cref="MinCam"/>.</summary>
     public void SetCameraFrame(float x, float y, float w, float h)
@@ -200,18 +224,36 @@ public sealed class OverlaySettings
                     if (ok) s.SetCameraFrame(n4[0], n4[1], n4[2], n4[3]);
                 }
                 break;
+                case "WeaponStrip": s.WeaponStrip = B(v, true); break;
+                case "AmmoTotals": s.AmmoTotals = B(v, true); break;
+                case "WeaponStripAt": if (Pair(v, out float sx, out float sy)) s.SetStrip(false, sx, sy); break;
+                case "AmmoTotalsAt": if (Pair(v, out float ax, out float ay)) s.SetStrip(true, ax, ay); break;
                 case "NoseMarker": s.NoseMarker = B(v, true); break;
                 case "NoseStyle": s.NoseStyle = MapTheme.Match(v)?.Name ?? OwnStyle; break;
                 case "PaintMark": { int n; if (int.TryParse(v, out n)) s.PaintMark = Math.Max(0, Math.Min(2, n)); } break;
+                case "SecondTarget": s.SecondTarget.Parse(v); break;
+                case "SecondWeapons": s.SecondWeapons.Parse(v); break;
+                case "SecondAmmo": s.SecondAmmo.Parse(v); break;
+                case "SecondShows": s.SecondShows = SecondPaint.ParseParts(v, TargetParts.All); break;
+                case "SecondFps": { int n; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) s.SecondFps = n; } break;
             }
         }
         s.Opacity = Math.Max(0.3f, Math.Min(1f, float.IsNaN(s.Opacity) ? 1 : s.Opacity));
         s.LcdFps = Math.Max(2, Math.Min(20, s.LcdFps));
+        s.SecondFps = Math.Max(5, Math.Min(30, s.SecondFps));
         return s;
     }
 
     private static string Style(string v) => DestOverlay.TryParse(v, out var o) ? o.ToString() : OwnStyle;
     private static bool B(string v, bool def) => bool.TryParse(v, out var b) ? b : def;
+
+    private static bool Pair(string v, out float x, out float y)
+    {
+        x = y = 0;
+        var f = v.Split(',');
+        return f.Length == 2 && float.TryParse(f[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out x)
+            && float.TryParse(f[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out y);
+    }
 
     public string Serialize()
     {
@@ -223,6 +265,11 @@ public sealed class OverlaySettings
         L("CameraOverlay", CameraOverlay); L("LcdOverlay", LcdOverlay); L("TargetOverlay", TargetOverlay);
         L("Noise", Noise); L("Opacity", Opacity); L("LcdFps", LcdFps); L("ShowRange", ShowRange);
         L("Crosshair", Crosshair); L("CrosshairStyle", CrosshairStyle); L("Railguns", Railguns); L("LiveGuns", LiveGuns); L("CameraDetails", CameraDetails); L("ReadyPopup", ReadyPopup); L("FireControl", FireControl); L("IconText", IconText); L("IconStyle", IconStyle); L("PaintMark", PaintMark); L("AmmoBars", AmmoBars); L("RailGauge", RailGauge); L("NoseMarker", NoseMarker); L("NoseStyle", NoseStyle);
+        L("WeaponStrip", WeaponStrip); L("AmmoTotals", AmmoTotals);
+        L("WeaponStripAt", string.Format(CultureInfo.InvariantCulture, "{0:0.####},{1:0.####}", StripX, StripY));
+        L("AmmoTotalsAt", string.Format(CultureInfo.InvariantCulture, "{0:0.####},{1:0.####}", AmmoX, AmmoY));
+        L("SecondTarget", SecondTarget.Format()); L("SecondWeapons", SecondWeapons.Format()); L("SecondAmmo", SecondAmmo.Format());
+        L("SecondShows", SecondPaint.FormatParts(SecondShows)); L("SecondFps", SecondFps);
         L("CameraFrame", string.Format(CultureInfo.InvariantCulture, "{0:0.####},{1:0.####},{2:0.####},{3:0.####}", CamX, CamY, CamW, CamH));
         return sb.ToString();
     }

@@ -29,6 +29,7 @@ internal static class ScreenFeeds
             if (s.CameraView) CameraView(s, full.Width, full.Height);
             if (s.TargetView) TargetView(s, full.Width, full.Height);
             if (s.NoseMarker) NoseMarker(s, full.Width, full.Height);
+            if (s.WeaponStrip || s.AmmoTotals) HudStripsNow(s, full.Width, full.Height);
         }
         finally { canvas.EndClips(); }
     }
@@ -102,6 +103,28 @@ internal static class ScreenFeeds
         if (x < 0 || x > w || y < 0 || y > h) return;
         var look = s.Resolve(Feed.Camera, Plugin.Map);
         ProtogenCameraOverlays.Crosshair.NoseMark(canvas, look.Theme, s.NoseStyleFor(look.Theme), 20 * CameraUnit(h), x, y);
+    }
+
+    /// <summary>
+    /// The HUD strips while in a seat (or a turret, or a camera) of a ship with WeaponCore weapons: the weapon icons, and
+    /// the ammo they load with how much of it is on board. Not with the HUD hidden.
+    /// </summary>
+    private static void HudStripsNow(OverlaySettings s, float w, float h)
+    {
+        if (!MyHud.IsVisible || !(MySession.Static.ControlledEntity?.Entity is MyCubeBlock seat)) return;
+        var grid = seat.CubeGrid;
+        float u = CameraUnit(h);
+        if (s.WeaponStrip && Targeting.Strip(grid, Plugin.Now, out var info))
+        {
+            if (!s.AmmoBars) info.IconAmmo = null;
+            var at = HudStrips.Weapons(canvas, s.StripX * w, s.StripY * h, HudStrips.StripRoom * w, u, info, s.IconText, s.IconStyle);
+            if (at.W > 0) HudAreas.DrewStrip(false, at, w, h);
+        }
+        if (s.AmmoTotals && Targeting.Stock(grid, Plugin.Now, out var lines, out int count))
+        {
+            var at = HudStrips.Ammo(canvas, s.AmmoX * w, s.AmmoY * h, u, lines, count);
+            if (at.W > 0) HudAreas.DrewStrip(true, at, w, h);
+        }
     }
 
     private static void TargetView(OverlaySettings s, float w, float h)

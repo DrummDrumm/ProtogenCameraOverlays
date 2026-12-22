@@ -64,6 +64,7 @@ public class Plugin : IPlugin
         catch (Exception e) { Log("patching failed, no overlay will draw: " + e); }
         HudAreas.Load();
         try { HudAreasVanilla.Load(); } catch (Exception e) { Log("game HUD areas failed: " + e.Message); }
+        SecondScreen.Load();
     }
 
     public void Update()
@@ -74,9 +75,10 @@ public class Plugin : IPlugin
             Links.Hook(harmony, Now);
             CheckMap();
             WcLink.Update(Now);
+            SecondScreen.Update();
             if (MySession.Static == null)
             {
-                if (inSession) { inSession = false; LcdFeeds.Reset(); Targeting.Reset(); VdLink.Unload(); }
+                if (inSession) { inSession = false; LcdFeeds.Reset(); Targeting.Reset(); VdLink.Unload(); TargetGrab.Reset(); }
                 return;
             }
             if (MyAPIGateway.Utilities != null) VdLink.Load();
@@ -106,6 +108,7 @@ public class Plugin : IPlugin
         try { VdLink.Unload(); } catch { }
         try { WcLink.Unload(); } catch { }
         try { HudAreas.Unload(); } catch { }
+        try { SecondScreen.Unload(); } catch { }
         StarMapSignal.Unload();
         try { harmony?.UnpatchAll(Id); } catch { }
     }

@@ -15,7 +15,7 @@ namespace ProtogenCameraOverlays;
 /// The settings window: Pulsar's Config button for the plugin, or Ctrl+Alt+O in game. Changes apply at once and are
 /// saved when it closes. The right side previews the chosen look over a stand-in picture.
 /// </summary>
-internal sealed class SettingsScreen : MyGuiScreenBase
+internal sealed partial class SettingsScreen : MyGuiScreenBase
 {
     private const float W = 0.86f, H = 0.97f, SliderW = 0.15f, TabW = 0.1f;
     /// <summary>The same gap under every row; the height each kind of control is drawn at (a checkbox's own Size is
@@ -27,8 +27,9 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     private static readonly GameCanvas previewCanvas = new GameCanvas();
     /// <summary>The picture previewed (kept while the game runs).</summary>
     private static Feed previewFeed = Feed.Camera;
-    /// <summary>The Help tab is open, not the settings (kept while the game runs).</summary>
-    private static bool helpTab;
+    /// <summary>The tab open: 0 the settings, 1 the second screen, 2 help (kept while the game runs).</summary>
+    private static int tab;
+    private const int SettingsTab = 0, SecondTabNo = 1, HelpTab = 2;
     private int columnStart;
     /// <summary>y: the top of the next row.</summary>
     private float columnTop, y, labelX, controlX;
@@ -65,7 +66,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     public override void HandleInput(bool receivedFocusInThisUpdate)
     {
         base.HandleInput(receivedFocusInThisUpdate);
-        Drag();
+        if (tab == SecondTabNo) SecondInput(); else Drag();
         if (unfocused || !FirstUpdateServed) return;
         unfocused = true;
         FocusedControl = null;
@@ -78,31 +79,32 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         var s = Plugin.Settings;
         var caption = AddCaption("Protogen Systems Camera Overlays");
         float top = caption.Position.Y + caption.Size.Y / 2 + 0.03f;
-        Tab("Settings", -W / 2 + 0.03f, caption.Position.Y, false);
-        Tab("Help", -W / 2 + 0.035f + TabW, caption.Position.Y, true);
+        Tab("Settings", -W / 2 + 0.03f, caption.Position.Y, SettingsTab);
+        Tab("2nd Screen", -W / 2 + 0.035f + TabW, caption.Position.Y, SecondTabNo);
+        Tab("Help", -W / 2 + 0.04f + 2 * TabW, caption.Position.Y, HelpTab);
         // the title right of the tabs, in the middle while it fits there
-        caption.Position = new Vector2(Math.Max(0, -W / 2 + 0.055f + 2 * TabW + caption.Size.X / 2), caption.Position.Y);
-        if (helpTab) HelpPage(top); else SettingsPage(s, top);
+        caption.Position = new Vector2(Math.Max(0, -W / 2 + 0.06f + 3 * TabW + caption.Size.X / 2), caption.Position.Y);
+        if (tab == HelpTab) HelpPage(top); else if (tab == SecondTabNo) SecondPage(s, top); else SettingsPage(s, top);
 
         // ---- bottom
         float bottom = H / 2 - 0.025f;
-        if (!helpTab)
+        if (tab == SettingsTab)
             Controls.Add(new MyGuiControlButton(new Vector2(-0.1f, bottom), text: new StringBuilder("Defaults"),
                 toolTip: "Reset every setting here.", originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM,
                 onButtonClick: b => { Plugin.ResetSettings(); RecreateControls(false); }));
-        Controls.Add(new MyGuiControlButton(new Vector2(helpTab ? 0f : 0.1f, bottom), text: new StringBuilder("Close"),
+        Controls.Add(new MyGuiControlButton(new Vector2(tab != SettingsTab ? 0f : 0.1f, bottom), text: new StringBuilder("Close"),
             originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM, onButtonClick: b => CloseScreen()));
         Controls.Add(new MyGuiControlButton(new Vector2(W / 2 - 0.03f, bottom), text: new StringBuilder("Discord"), toolTip: DiscordLink.Tip,
             originAlign: MyGuiDrawAlignEnum.HORISONTAL_RIGHT_AND_VERTICAL_BOTTOM, onButtonClick: b => DiscordLink.Open()));
     }
 
     /// <summary>A tab, on the caption's row: the settings need the window's whole height.</summary>
-    private void Tab(string text, float x, float mid, bool help)
+    private void Tab(string text, float x, float mid, int which)
     {
         Controls.Add(new MyGuiControlButton(new Vector2(x, mid), text: new StringBuilder(text), originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER,
-            onButtonClick: b => { if (helpTab == help) return; helpTab = help; RecreateControls(false); })
-            { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(TabW, 0.036f), Checked = helpTab == help, CanHaveFocus = false });
-        if (helpTab == help)
+            onButtonClick: b => { if (tab == which) return; tab = which; RecreateControls(false); })
+            { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(TabW, 0.036f), Checked = tab == which, CanHaveFocus = false });
+        if (tab == which)
             Controls.Add(new MyGuiControlPanel(new Vector2(x, mid + 0.018f), new Vector2(TabW, 0.005f), new Vector4(1f, 0.75f, 0.35f, 1),
                 MyGuiConstants.BLANK_TEXTURE, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP));
     }
@@ -197,8 +199,8 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         which.ItemSelected += () => previewFeed = (Feed)(int)which.GetSelectedKey();
         Controls.Add(which);
         preview = new Vector3(rightL, top + 0.045f, pw);
-        Controls.Add(new MyGuiControlLabel(new Vector2(rightL, H / 2 - 0.165f), textScale: 0.7f,
-            text: "The preview is your whole screen. Drag the camera frame or\nTarget View's window to move it, its corner to resize. The\npicture is a stand-in; in game the range reads ---- until locked.",
+        Controls.Add(new MyGuiControlLabel(new Vector2(rightL, H / 2 - 0.15f), textScale: 0.7f,
+            text: "Your whole screen: drag the camera frame, Target View's window\nor a HUD strip to move it, a corner to resize. Stand-in picture.",
             originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_TOP));
 
         // the last section sits under the preview: the left column is full
@@ -218,8 +220,12 @@ internal sealed class SettingsScreen : MyGuiScreenBase
             s.RailGauge, v => s.RailGauge = v);
         Combo("Painted point", "The point you painted on the target, in the target window: a small crosshair and the block's name, the name only (a dot marks the spot), or nothing.",
             TargetInfo.PaintMarks, Math.Max(0, Math.Min(2, s.PaintMark)), v => s.PaintMark = v);
+        Combo("HUD strips", "On the HUD while you fly the ship: a strip with an icon per weapon (drawn as set above: its state, ammo bar, heat and letters), and a panel of the ammo your weapons load with how many are on board, in the ship's inventories and the weapons' own (amber: not enough for one more load in each gun that uses it; red: NONE). Drag them in the Target View preview, or move them from Virtual Displays' HUD tab.",
+            StripChoices, (s.WeaponStrip ? 1 : 0) + (s.AmmoTotals ? 2 : 0), v => { s.WeaponStrip = (v & 1) != 0; s.AmmoTotals = (v & 2) != 0; previewFeed = Feed.Target; });
         Slider("LCD redraws", s.LcdFps, 2, 20, v => s.LcdFps = (int)Math.Round(v), v => (int)Math.Round(v) + " / s", "How often an LCD's overlay is repainted. Lower is cheaper.");
     }
+
+    private static readonly string[] StripChoices = { "Off", "Weapons", "Ammo on board", "Both" };
 
     private void StyleCombo(string text, Feed feed, List<string> names)
     {
@@ -234,6 +240,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     public override bool Draw()
     {
         if (!base.Draw()) return false;
+        if (tab == SecondTabNo) { DrawSecond(); return true; }
         if (preview is Vector3 pv)
         {
             try
@@ -253,7 +260,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
                 shown = box; shownFeed = previewFeed;
                 if (previewFeed == Feed.Lcd) PreviewLcd(box, look);
                 else if (previewFeed == Feed.Camera) PreviewCamera(box, k, look);
-                else PreviewTarget(box, k, look);
+                else { PreviewTarget(box, k, look); PreviewStrips(box, k); }
                 // the other plugins' areas only over Target View's: a camera's full-screen view covers the HUD
                 if (previewFeed == Feed.Target) OtherPanels(box);
                 if (previewFeed != Feed.Lcd) Handles(box);
@@ -341,6 +348,59 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         TargetInfo.DrawIcons(previewCanvas, win.X, win.Bottom + 2 * unit, win.W, unit, info, s.IconText, s.IconStyle);
     }
 
+    private static readonly AmmoLine[] sampleAmmo =
+    {
+        new AmmoLine { Name = "Railgun Slug", Count = 6, Users = 2, Low = 2 },
+        new AmmoLine { Name = "Torpedo", Count = 3, Users = 4, Low = 4 },
+        new AmmoLine { Name = "PDC Box", Count = 0, Users = 6, Low = 6 },
+    };
+
+    /// <summary>The HUD strips where they go on the display, scaled by k, with stand-in weapons and ammo.</summary>
+    private static void PreviewStrips(Box box, float k)
+    {
+        var s = Plugin.Settings;
+        stripShown[0] = stripShown[1] = default;
+        if (!s.Enabled) return;
+        float u = ScreenFeeds.CameraUnit(box.H / k) * k;
+        if (s.WeaponStrip)
+        {
+            var st = new[] { GunState.Ready, GunState.Loading, GunState.Ready, GunState.Empty, GunState.Ready, GunState.Ready, GunState.Loaded, GunState.Ready, GunState.Ready, GunState.Ready, GunState.Empty, GunState.Ready };
+            var info = new TargetInfo
+            {
+                Weapons = 12, IconStates = st, IconKinds = new[] { 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2 }, IconCount = st.Length,
+                IconAmmo = s.AmmoBars ? new[] { 1f, 0f, 1f, 0f, 1f, 1f, 0.3f, 0.8f, 0.8f, 0.6f, 0f, 1f } : null,
+                IconLoading = new[] { false, true, false, false, false, false, false, false, false, false, false, false },
+            };
+            var a = Anchor(false);
+            stripShown[0] = HudStrips.Weapons(previewCanvas, box.X + a.X * box.W, box.Y + a.Y * box.H, HudStrips.StripRoom * box.W, u, info, s.IconText, s.IconStyle);
+        }
+        if (s.AmmoTotals)
+        {
+            var a = Anchor(true);
+            stripShown[1] = HudStrips.Ammo(previewCanvas, box.X + a.X * box.W, box.Y + a.Y * box.H, u, sampleAmmo, sampleAmmo.Length);
+        }
+        // the one under the mouse (or dragged) outlined
+        var m = Mouse();
+        for (int i = 0; i < 2; i++)
+        {
+            var b = stripShown[i];
+            if (b.W <= 0 || !(grabStrip == i || grab == Grab.None && Inside(b, m))) continue;
+            var col = new MapColor(255, 255, 255, 200);
+            previewCanvas.Line(b.X, b.Y, b.Right, b.Y, 1, col); previewCanvas.Line(b.Right, b.Y, b.Right, b.Bottom, 1, col);
+            previewCanvas.Line(b.Right, b.Bottom, b.X, b.Bottom, 1, col); previewCanvas.Line(b.X, b.Bottom, b.X, b.Y, 1, col);
+        }
+    }
+
+    /// <summary>A strip's anchor (the middle of its bottom edge) as fractions of the display: where it is being dragged, else the setting.</summary>
+    private static Vector2 Anchor(bool ammo)
+    {
+        if (grabStrip == (ammo ? 1 : 0)) return new Vector2(dragRect.X, dragRect.Y);
+        var s = Plugin.Settings;
+        return ammo ? new Vector2(s.AmmoX, s.AmmoY) : new Vector2(s.StripX, s.StripY);
+    }
+
+    private static bool Inside(Box b, Vector2 m) => m.X >= b.X && m.X <= b.Right && m.Y >= b.Y && m.Y <= b.Bottom;
+
     // ---- dragging the camera frame or Target View's window in the preview
 
     private enum Grab { None, Move, Size }
@@ -350,12 +410,14 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     private static Feed grabFeed;
     private static Vector4 dragRect;   // the part's place while dragged (fractions of the display)
     private static Vector2 grabAt;     // where the mouse took it (fractions)
+    private static readonly Box[] stripShown = new Box[2];   // the HUD strips in the Target View preview, last drawn (pixels)
+    private static int grabStrip = -1;  // the HUD strip being dragged (0 weapons, 1 ammo), its anchor in dragRect.X, Y
 
     /// <summary>The draggable part of a preview, as fractions of the display: the camera frame (a setting), or Target
     /// View's window (that plugin's setting; where it was last seen, or a stand-in place, when it can't be read).</summary>
     private static Vector4 Part(Feed feed, out bool movable)
     {
-        if (grab != Grab.None && grabFeed == feed) { movable = true; return dragRect; }
+        if (grab != Grab.None && grabFeed == feed && grabStrip < 0) { movable = true; return dragRect; }
         if (feed == Feed.Camera)
         {
             var s = Plugin.Settings;
@@ -378,7 +440,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     /// <summary>Takes, moves and lets go of the part under the mouse; saved when let go.</summary>
     private void Drag()
     {
-        if (preview == null || shown.W <= 0 || shownFeed == Feed.Lcd) { grab = Grab.None; return; }
+        if (preview == null || shown.W <= 0 || shownFeed == Feed.Lcd) { grab = Grab.None; grabStrip = -1; return; }
         var input = MyInput.Static;
         var m = Mouse();
         var box = shown;
@@ -387,6 +449,16 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         {
             if (!input.IsNewLeftMousePressed()) return;
             foreach (var c in Controls) if (c is MyGuiControlCombobox combo && combo.IsOpen) return;   // a click on an open list over the preview
+            // a HUD strip (drawn over the rest): moved by its anchor, its size is its own
+            if (shownFeed == Feed.Target)
+                for (int i = 1; i >= 0; i--)
+                    if (stripShown[i].W > 0 && Inside(stripShown[i], m))
+                    {
+                        var a = Anchor(i == 1);
+                        grab = Grab.Move; grabStrip = i; grabFeed = shownFeed; dragRect = new Vector4(a.X, a.Y, 0, 0); grabAt = at;
+                        FocusedControl = null;
+                        return;
+                    }
             var r = Part(shownFeed, out bool movable);
             if (!movable) return;
             var p = Place(box, r);
@@ -402,6 +474,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         {
             float dx = at.X - grabAt.X, dy = at.Y - grabAt.Y;
             grabAt = at;
+            if (grabStrip >= 0) { dragRect.X = Math.Max(0, Math.Min(1, dragRect.X + dx)); dragRect.Y = Math.Max(0.02f, Math.Min(1, dragRect.Y + dy)); return; }
             var r = dragRect;
             float min = grabFeed == Feed.Camera ? OverlaySettings.MinCam : 0.05f;
             if (grab == Grab.Move) { r.X = Math.Max(0, Math.Min(1 - r.Z, r.X + dx)); r.Y = Math.Max(0, Math.Min(1 - r.W, r.Y + dy)); }
@@ -413,6 +486,13 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         var done = dragRect;
         var feed = grabFeed;
         grab = Grab.None;
+        if (grabStrip >= 0)
+        {
+            Plugin.Settings.SetStrip(grabStrip == 1, done.X, done.Y);
+            grabStrip = -1;
+            Plugin.SaveSettings();
+            return;
+        }
         HudAreas.Move(feed == Feed.Camera ? HudAreas.Frame : HudAreas.WindowName, done);
     }
 

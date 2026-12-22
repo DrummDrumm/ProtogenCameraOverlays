@@ -195,6 +195,47 @@ In a seat in third person, the game's crosshair isn't where the ship points. A m
 theme's shape) shows where the ship's nose (the seat's forward) points. It doesn't show in first person, in camera views
 (the crosshair is there) or with the HUD hidden. Its style is set apart from the crosshair's.
 
+## HUD strips
+
+While you fly a ship with WeaponCore weapons (in its seat, a turret or a camera), two small panels sit above the
+toolbar, whether or not anything is locked:
+
+- **Weapon strip**: an icon per railgun, torpedo launcher and point defence gun, the same icons as under the target
+  window. Green ready, amber loaded or loading, red and struck through when empty, grey off. Each has its ammo bar
+  (with **Ammo bars** on), heat bar, letters (with **Weapon icon letters** on) and Custom Data label, drawn in the
+  **Weapon icons** style.
+- **Ammo on board**: each kind of ammo your weapons load now, and how many of it are on board: in every inventory of
+  the ship and the grids fixed to it by rotors, pistons and hinges, the weapons' own included (a ship docked by
+  connector doesn't count). Amber when there aren't enough for one more full load in every gun that uses it, red
+  `NONE` when there are none. Energy weapons don't use ammo and aren't listed. Counted once a second.
+
+**HUD strips** in the settings turns either or both on (both by default). Drag them in the Target View preview, or
+move them from Virtual Displays' HUD tab; the other Protogen plugins' previews show where they are. They hide with the
+HUD (Tab), under menus and under a Star Map's full-screen map, like the rest of the overlays.
+
+## On a second screen
+
+The **2nd Screen** tab puts up to three windows on another monitor. They share it with the other Protogen plugins'
+second-screen windows (System Map, Damage Control, Docking Solutions, Virtual Displays): one row of buttons across the
+top shows or hides each window, and the same layout editor moves and sizes them. Each window is off until you turn it
+on.
+
+- **Target View**: Target View's own picture of your locked target, copied from the game (5 to 30 times a second,
+  **Picture rate**), with the overlay over it. Under **It shows**, each part is on or off by itself: the target
+  picture, the overlay marks, the range, the fire control lines, the painted point, the railgun aim gauge, the railgun
+  ready notice and the weapon icons. The look (theme, style, icon style, letters, ammo bars) is the Settings tab's
+  for Target View. The picture is only as sharp as Target View's window in the game, so make that bigger for a
+  sharper one; it needs Target View showing a target. **Hide until locked** keeps the window away until it does.
+- **Weapon Status**: an icon per weapon, as large as the window fits.
+- **Ammo on Board**: the ammo your weapons load and how much of it is on board, as large as the window fits.
+  **Hide until in a ship** keeps either away until you control a ship with weapons.
+
+**Monitor** and **Fill their place** apply to all three. The tab's preview shows the whole second screen with every
+plugin's window as a box (these amber, the others blue): drag a box to move it, an edge or corner to size it, the wheel
+to scale it, right-click for its automatic place; **Edit on 2nd screen** does it on the monitor itself. The windows
+never take the focus from the game, and a touch on them doesn't steer the ship. Block-preview icons are drawn as
+silhouettes there (the game's icon pictures stay in the game).
+
 ## Settings
 
 Pulsar's **Config** button, or **Ctrl+Alt+O** in game. Saved to `ProtogenCameraOverlays.ini` in the game's user data folder, under `Storage`
@@ -217,13 +258,16 @@ server.
 - Zoom and gun details (on cameras).
 - Targeting readout (in the target window), letters under the weapon icons, ammo bars, the railgun aim gauge and the
   painted point.
+- **HUD strips**: the weapon strip, the ammo on board, both or neither.
+- The **2nd Screen** tab: see [On a second screen](#on-a-second-screen).
 
 The preview stands for your whole screen. On **Camera view**, drag the camera frame (where the marks, gun lines and
 readouts sit) to move it, and its corner to resize it. On **Target View**, drag Target View's window the same way; that
-is saved in Target View's own settings, as if typed into its config. The Target View preview also outlines where other
+is saved in Target View's own settings, as if typed into its config. The HUD strips are drawn there too, with stand-in
+weapons and ammo; drag one to move it. The Target View preview also outlines where other
 Protogen plugins' panels and the game's own HUD sit (blue and grey; dashed for ones that come and go), so you can keep
-them apart. Camera Overlays reports Target View's window and its own weapon icons and gun lines the same way to the
-other plugins, and Virtual Displays' HUD tab can move Target View's window too.
+them apart. Camera Overlays reports Target View's window, its HUD strips and its own weapon icons and gun lines the same way to the
+other plugins, and Virtual Displays' HUD tab can move Target View's window and the HUD strips too.
 
 ### One LCD on its own
 
@@ -262,11 +306,21 @@ offline checks and renders the previews. The third copies the Interim build to P
   SDX2 System Map so this plugin stands alone, plus the settings.
 - `ClientPlugin/` is the plugin: `ScreenFeeds.cs` (camera view, Target View), `LcdFeeds.cs` (Camera LCD),
   `Links.cs` (finding the two other plugins), `Guns.cs` (forward cameras and railguns), `WcLink.cs` (WeaponCore's
-  mod API), `Targeting.cs` (fire control settings and the painted point), `SettingsScreen.cs`, `HudAreas.cs` (its part
-  in the shared HUD areas; `HudAreasApi.cs` and `HudAreasVanilla.cs` are copied from Virtual Displays).
+  mod API), `Targeting.cs` (fire control settings, the painted point, the weapons and ammo for the HUD strips), `SettingsScreen.cs`, `HudAreas.cs` (its part
+  in the shared HUD areas; `HudAreasApi.cs` and `HudAreasVanilla.cs` are copied from Virtual Displays),
+  `SecondScreen.cs` and `SettingsSecond.cs` (the second-screen windows and their tab), `TargetGrab.cs` (copies Target
+  View's picture for them) and `SecondScreenHub.cs` (the shared Protogen second screen, copied unchanged but for its
+  namespace).
 - `Tests/` is the offline check and preview renderer.
 
 ## Changes
+
+**Not released yet**
+- HUD strips: the ship's weapons (ready, loading, empty, ammo and heat) and the ammo on board, above the toolbar
+  whenever you fly the ship, each optional and movable.
+- A Help tab and a Discord button in the settings window.
+- A second screen: Target View's picture with its overlay (each part on or off), the weapon icons and the ammo on
+  board, each in its own window on the shared Protogen second screen, set up on a new 2nd Screen tab.
 
 **0.2.0**
 - The overlays hide while either Star Map's full-screen map is open (the SDX2 Star Map mod's or the 3D Star Map

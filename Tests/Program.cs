@@ -69,6 +69,8 @@ internal static class Program
                 Pdc = new TargetInfo.Group { Count = 12, Ready = 12, Known = true, Control = "AUTO", SubSystem = "OFFENSE" } });
         Icons(Path.Combine(dir, "target-icons.png"));
         AmmoIcons(Path.Combine(dir, "target-icons-ammo.png"));
+        HudStripChecks(Path.Combine(dir, "hud-strips.png"));
+        SecondScreenChecks(dir);
         Single(Path.Combine(dir, "target-view-auto.png"), 500, 500, new Box(0, 0, 500, 500), 500 / 220f, FeedOverlay.ProtoHex, MapTheme.Protogen, "TARGET", 8200, true, "TGT",
             new TargetInfo { Weapons = 4, Paint = true, PaintX = 300, PaintY = 210,
                 Pdc = new TargetInfo.Group { Count = 4, Control = "AUTO", SubSystem = "ANY" } });
@@ -314,6 +316,113 @@ internal static class Program
         float h2 = TargetInfo.DrawIcons(c, 10, 20 + h1, 540, 2.3f, v, true, TargetInfo.Silhouettes);
         TargetInfo.DrawIcons(c, 10, 30 + h1 + h2, 540, 2.3f, v, true, TargetInfo.Blocks);
         Check(h1 > 0 && h2 > h1, "icons with names and ammo bars take room");
+        bmp.Save(path);
+    }
+
+    private static void SecondScreenChecks(string dir)
+    {
+        var d = new OverlaySettings();
+        Check(!d.SecondTarget.On && !d.SecondWeapons.On && !d.SecondAmmo.On && d.SecondShows == TargetParts.All && d.SecondFps == 15, "second screen windows off by default, showing everything");
+        var s = new OverlaySettings { SecondShows = TargetParts.Picture | TargetParts.Readout, SecondFps = 99 };
+        s.SecondTarget.On = true; s.SecondTarget.Share = 55; s.SecondTarget.Auto = true; s.SecondTarget.Monitor = @"\\.\DISPLAY2";
+        s.SecondAmmo.On = true; s.SecondAmmo.Fill = false;
+        var r = OverlaySettings.Parse(s.Serialize());
+        Check(r.SecondTarget.On && r.SecondTarget.Share == 55 && r.SecondTarget.Auto && r.SecondTarget.Monitor == @"\\.\DISPLAY2" && r.SecondTarget.Fill, "second screen Target View window round trip");
+        Check(r.SecondAmmo.On && !r.SecondAmmo.Fill && !r.SecondWeapons.On, "second screen other windows round trip");
+        Check(r.SecondShows == (TargetParts.Picture | TargetParts.Readout) && r.SecondFps == 30, "second screen parts round trip, rate kept in range");
+        Check(OverlaySettings.Parse("SecondShows=None").SecondShows == TargetParts.None && OverlaySettings.Parse("SecondShows=junk").SecondShows == TargetParts.All, "parts: none, and a bad value keeps the default");
+        Check(OverlaySettings.Parse("SecondTarget=True;5;x").SecondTarget.Share == 10 && OverlaySettings.Parse("SecondTarget=True;5;x").SecondTarget.Fill, "share kept in range, a bad part keeps its value");
+        var pb = SecondPaint.PictureBox(1000, 500, 2f);
+        Check(Math.Abs(pb.W / pb.H - 2f) < 0.02f && pb.X >= SecondPaint.Inset && pb.Bottom <= 500 - SecondPaint.Inset + 0.5f, "picture fitted inside the frame at its shape");
+
+        var st = new[] { GunState.Ready, GunState.Loading, GunState.Ready, GunState.Empty, GunState.Ready, GunState.Ready, GunState.Loaded, GunState.Ready, GunState.Empty };
+        var v = new TargetInfo { Weapons = 9, IconStates = st, IconKinds = new[] { 0, 0, 1, 1, 1, 1, 2, 2, 2 }, IconCount = st.Length,
+            IconAmmo = new[] { 1f, 0f, 1f, 0f, 1f, 1f, 0.3f, 0.8f, 0f }, IconLoading = new[] { false, true, false, false, false, false, false, false, false },
+            Paint = true, PaintUsed = true, PaintX = 0.55f, PaintY = 0.45f, PaintName = TargetInfo.Short("Large Reactor"), PaintMark = 0,
+            Rail = new TargetInfo.Group { Count = 2, Ready = 1, Known = true, Control = "PAINTER", SubSystem = "POWER" },
+            Torp = new TargetInfo.Group { Count = 4, Ready = 4, Known = true, Control = "AUTO", SubSystem = "THRUST" },
+            Pdc = new TargetInfo.Group { Count = 3, Ready = 1, Known = true, Control = "AUTO", SubSystem = "ANY" } };
+        var lines = new[] { new AmmoLine { Name = "Railgun Slug", Count = 6, Users = 2, Low = 2 }, new AmmoLine { Name = "Torpedo", Count = 3, Users = 4, Low = 4 }, new AmmoLine { Name = "PDC Box", Count = 0, Users = 3, Low = 3 } };
+        void Render(string file, int w, int h, PanelFrame f)
+        {
+            using var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            using var g = Graphics.FromImage(bmp);
+            using var c = new GdiCanvas();
+            g.Clear(Color.Black);
+            c.Bind(g, w, h);
+            bool pic = false;
+            if (f.Kind == PanelKind.Target && (f.Parts & TargetParts.Picture) != 0)
+            {
+                // a stand-in for Target View's picture: a dim gradient with a hull shape
+                var b = SecondPaint.PictureBox(w, h, f.Aspect);
+                using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(b.X, b.Y, b.W, b.H), Color.FromArgb(20, 26, 38), Color.FromArgb(4, 6, 10), 90f))
+                    g.FillRectangle(br, b.X, b.Y, b.W, b.H);
+                using (var hull = new SolidBrush(Color.FromArgb(90, 96, 104))) g.FillEllipse(hull, b.X + b.W * 0.3f, b.Y + b.H * 0.35f, b.W * 0.4f, b.H * 0.22f);
+                pic = true;
+            }
+            if (f.Kind == PanelKind.Target) SecondPaint.Target(c, w, h, f, pic);
+            else if (f.Kind == PanelKind.Weapons) SecondPaint.Weapons(c, w, h, f);
+            else SecondPaint.Ammo(c, w, h, f);
+            bmp.Save(Path.Combine(dir, file));
+        }
+        Render("second-target.png", 900, 620, new PanelFrame { Kind = PanelKind.Target, Theme = MapTheme.Protogen, Style = FeedOverlay.ProtoHex, Locked = true, Aspect = 16f / 10f, Dist = 14200, Info = v, Time = 1,
+            Popup = new ReadyPopup { Text = "RAILGUN READY", Age = 0.5f } });
+        Render("second-target-picture-only.png", 900, 620, new PanelFrame { Kind = PanelKind.Target, Theme = MapTheme.Protogen, Style = FeedOverlay.ProtoHex, Locked = true, Aspect = 16f / 10f, Dist = 14200, Info = v, Parts = TargetParts.Picture | TargetParts.Range });
+        Render("second-target-nolock.png", 600, 400, new PanelFrame { Kind = PanelKind.Target, Theme = MapTheme.Tachi, Style = FeedOverlay.TachiLock, Locked = false, Note = "NO TARGET", Parts = TargetParts.All & ~TargetParts.Picture });
+        Render("second-weapons.png", 700, 220, new PanelFrame { Kind = PanelKind.Weapons, Info = v, Labels = true });
+        Render("second-weapons-tall.png", 300, 600, new PanelFrame { Kind = PanelKind.Weapons, Info = v, IconStyle = TargetInfo.Silhouettes });
+        Render("second-ammo.png", 500, 300, new PanelFrame { Kind = PanelKind.Ammo, Ammo = lines, AmmoCount = lines.Length });
+        Render("second-ammo-none.png", 400, 200, new PanelFrame { Kind = PanelKind.Ammo, Note = "NOT IN A SHIP" });
+        using (var bmp = new Bitmap(10, 10))
+        using (var g = Graphics.FromImage(bmp))
+        using (var c = new GdiCanvas())
+        {
+            c.Bind(g, 300, 600);
+            var a = SecondPaint.Inside(300, 600);
+            float u = SecondPaint.FitWeapons(c, a, v, false, TargetInfo.Silhouettes);
+            float ih = TargetInfo.DrawIcons(c, a.X, 0, a.W, u, v, false, TargetInfo.Silhouettes, true, out float iw);
+            Check(ih <= a.H + 0.5f && iw <= a.W + 0.5f && u > 1, "weapon icons fit their window, larger than on the HUD");
+        }
+    }
+
+    private static void HudStripChecks(string path)
+    {
+        var d = new OverlaySettings();
+        Check(d.WeaponStrip && d.AmmoTotals, "HUD strips on by default");
+        var hs = new OverlaySettings { WeaponStrip = false };
+        hs.SetStrip(false, 0.3f, 0.7f); hs.SetStrip(true, 2f, -1f);
+        var hr = OverlaySettings.Parse(hs.Serialize());
+        Check(!hr.WeaponStrip && hr.AmmoTotals && Math.Abs(hr.StripX - 0.3f) < 1e-4 && Math.Abs(hr.StripY - 0.7f) < 1e-4, "HUD strip settings round trip");
+        Check(hr.AmmoX == 1f && hr.AmmoY >= 0.02f, "HUD strip kept on the display");
+        Check(OverlaySettings.Parse("WeaponStripAt=nonsense").StripX == OverlaySettings.DefStrip[0], "bad strip place keeps the default");
+
+        Check(HudStrips.CountText(0) == "NONE" && HudStrips.CountText(12) == "12", "ammo count words");
+        Check(HudStrips.CountColor(new AmmoLine { Count = 0, Low = 2 }).Equals(TargetInfo.Red)
+            && HudStrips.CountColor(new AmmoLine { Count = 1, Low = 2 }).Equals(TargetInfo.Amber)
+            && HudStrips.CountColor(new AmmoLine { Count = 2, Low = 2 }).Equals(TargetInfo.Pale), "ammo count colours: none red, low amber");
+
+        var lines = new[]
+        {
+            new AmmoLine { Name = "Railgun Slug", Count = 6, Users = 2, Low = 2 },
+            new AmmoLine { Name = "Torpedo", Count = 3, Users = 4, Low = 4 },
+            new AmmoLine { Name = "PDC Box", Count = 0, Users = 6, Low = 6 },
+        };
+        var st = new[] { GunState.Ready, GunState.Loading, GunState.Ready, GunState.Empty, GunState.Ready, GunState.Ready, GunState.Loaded, GunState.Ready, GunState.Empty };
+        var v = new TargetInfo { Weapons = 9, IconStates = st, IconKinds = new[] { 0, 0, 1, 1, 1, 1, 2, 2, 2 }, IconCount = st.Length,
+            IconAmmo = new[] { 1f, 0f, 1f, 0f, 1f, 1f, 0.3f, 0.8f, 0f }, IconLoading = new[] { false, true, false, false, false, false, false, false, false } };
+        using var bmp = new Bitmap(960, 300, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(bmp);
+        using var c = new GdiCanvas();
+        g.Clear(Color.FromArgb(40, 40, 46));
+        c.Bind(g, bmp.Width, bmp.Height);
+        float u = 300 / 460f * 2;
+        var w = HudStrips.Weapons(c, 480, 280, HudStrips.StripRoom * 960, u, v, true, TargetInfo.Plain);
+        var a = HudStrips.Ammo(c, 480, w.Y - 8, u, lines, lines.Length);
+        Check(w.W > 0 && Math.Abs(w.Bottom - 280) < 0.5f && Math.Abs(w.X + w.W / 2 - 480) < 0.5f, "weapon strip sits on its anchor");
+        Check(a.W > 0 && Math.Abs(a.Bottom - (w.Y - 8)) < 0.5f && Math.Abs(a.X + a.W / 2 - 480) < 0.5f, "ammo panel sits on its anchor");
+        Check(HudStrips.Ammo(c, 0, 0, u, lines, 0).W == 0 && HudStrips.Weapons(c, 0, 0, 500, u, default, false, 0).W == 0, "nothing to show: nothing drawn");
+        var m = HudStrips.Weapons(c, 480, 280, HudStrips.StripRoom * 960, u, v, true, TargetInfo.Plain, true);
+        Check(m.W == w.W && m.H == w.H, "measuring a strip matches drawing it");
         bmp.Save(path);
     }
 
