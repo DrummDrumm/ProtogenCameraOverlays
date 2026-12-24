@@ -39,10 +39,11 @@ internal static class TargetGrab
     private static Format ringFormat;
     private static int next, nextFrame;
     private static long lastGrab;
+    private static readonly WeakReference lastTarget = new WeakReference(null);
     private static bool failed;
 
-    /// <summary>Render thread, from the Target View postfix: <paramref name="texture"/> holds the picture at its top left.</summary>
-    public static void Grab(object texture, MyViewport vp)
+    /// <summary>Render thread, from the Target View postfix: <paramref name="texture"/> holds the picture of <paramref name="target"/> at its top left.</summary>
+    public static void Grab(object texture, MyViewport vp, object target)
     {
         if (!Wanted || failed) { if (!Wanted) Free(); return; }
         long now = Stopwatch.GetTimestamp();
@@ -50,6 +51,13 @@ internal static class TargetGrab
         if (!(texture is IResource res) || !(res.Resource is Texture2D src)) return;
         int w = (int)vp.Width, h = (int)vp.Height;
         if (w < 16 || h < 16 || w > 8192 || h > 8192) return;
+        // another target, or the first picture after a pause: those copied before it are of what was locked then
+        if (now - lastGrab > Stopwatch.Frequency / 2 || !ReferenceEquals(lastTarget.Target, target))
+        {
+            Array.Clear(full, 0, Ring);
+            latest = null;
+            lastTarget.Target = target;
+        }
         lastGrab = now;
         try
         {

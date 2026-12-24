@@ -175,7 +175,7 @@ internal static class Links
     {
         TargetViewDrawn(__result, targetViewViewport);
         if (!__result) return;
-        try { TargetGrab.Grab(targetViewTexture, targetViewViewport); } catch (Exception e) { Plugin.LogThrottled("second screen picture failed: " + e.Message); }
+        try { TargetGrab.Grab(targetViewTexture, targetViewViewport, tvTargetGrid?.GetValue(null)); } catch (Exception e) { Plugin.LogThrottled("second screen picture failed: " + e.Message); }
     }
 
     private static void TargetViewDrawn(bool __result, MyViewport targetViewViewport)

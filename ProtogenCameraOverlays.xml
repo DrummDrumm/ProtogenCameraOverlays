@@ -10,7 +10,9 @@
   <Description>
     Themed overlays over a camera block's full-screen view, LCDs showing a camera (Camera LCD plugin), the Target View plugin's window and Protogen Systems - Virtual Displays' camera screens. Built for Sigma Draconis Expanse 2.
 
-    Shows the camera's name, zoom and the range to a target your ship has already locked. Forward cameras get a crosshair tied to your fixed railguns and their ready state. The target window shows your weapons' state, heat, fire control settings and painted point. It never aims or fires anything and shows no lead point.
+    Shows the camera's name, zoom and the range to a target your ship has already locked. Forward cameras get a crosshair tied to your fixed railguns and their ready state. The target window shows your weapons' state, ammo, heat, fire control, painted point and railgun aim. In third person a marker shows the nose. It never aims or fires anything and shows no lead point.
+
+    While flying, two HUD strips show weapon status and ammo totals (on by default; switch them off in the settings). Target View, Weapon Status and Ammo on Board can also have windows on a second monitor (off by default).
 
     With the Camera Panning mod, controller zoom works, and the mod obeys each camera's "Enable panning" checkbox in the terminal.
 
