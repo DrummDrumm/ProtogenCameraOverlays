@@ -50,7 +50,7 @@ internal static class OverlayHelp
 
         ("IF SOMETHING'S WRONG",
             "- A picture has no overlay: check Overlays on and that picture's own switch. (plugin not found) means the plugin it draws over isn't loaded.\n" +
-            "- Changing the theme does nothing: Follow the System Map is on, so the map's theme is used.\n" +
+            "- The theme seems stuck (on Classic, say): Follow the 3D Star Map is on, so the map's theme is used. Picking a theme turns that off.\n" +
             "- No crosshair on a camera: it looks more than 2 degrees away from the way your seat faces.\n" +
             "- The settings file is Storage\\ProtogenCameraOverlays.ini in the game's AppData folder."),
 

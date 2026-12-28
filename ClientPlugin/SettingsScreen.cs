@@ -153,13 +153,22 @@ internal sealed partial class SettingsScreen : MyGuiScreenBase
             "Over the Target View plugin's window.", s.TargetView, v => s.TargetView = v);
 
         Section("LOOK");
-        Check("Follow the System Map", "Use the theme, overlay style and overlay colours set in the SDX2 System Map plugin"
-            + (Plugin.Map == null ? " (it has no settings on this PC yet)." : "."), s.FollowMap, v => { s.FollowMap = v; RecreateControls(false); });
+        Check("Follow the 3D Star Map", "Use the theme, overlay style and overlay colours set in the 3D Star Map plugin"
+            + (Plugin.Map == null ? " (it has no settings on this PC yet)." : ". Picking a theme below turns this off."),
+            s.FollowMap, v => { s.FollowMap = v; RecreateControls(false); });
         var themes = new List<string>();
         foreach (var t in MapTheme.All) themes.Add(t.Name);
-        string themeNote = s.FollowMap && Plugin.Map != null ? "Theme (map's: " + Plugin.Map.Theme.Base.Name + ")" : "Theme";
-        Combo(themeNote, "The colours, and the style of marks where a picture below is set to the theme's own. Used when the System Map isn't followed.",
-            themes, Math.Max(0, Array.IndexOf(MapTheme.All, MapTheme.Find(s.Theme))), i => s.Theme = MapTheme.All[i].Name);
+        bool following = s.FollowMap && Plugin.Map != null;
+        string themeNote = following ? "Theme (map's: " + Plugin.Map.Theme.Base.Name + ")" : "Theme";
+        var shownTheme = following ? Plugin.Map.Theme.Base : MapTheme.Find(s.Theme);
+        // Picking a theme while the map is followed used to be ignored, so the choice seemed stuck on the map's
+        // theme: choosing one now stops following the map.
+        Combo(themeNote, "The colours, and the style of marks where a picture below is set to the theme's own. Picking one stops following the 3D Star Map.",
+            themes, Math.Max(0, Array.IndexOf(MapTheme.All, shownTheme)), i =>
+            {
+                s.Theme = MapTheme.All[i].Name;
+                if (s.FollowMap && Plugin.Map != null) { s.FollowMap = false; RecreateControls(false); }
+            });
         var styles = new List<string> { "Theme's own" };
         foreach (var st in DestOverlay.Styles) styles.Add(st.Name);
         StyleCombo("Camera view marks", Feed.Camera, styles);

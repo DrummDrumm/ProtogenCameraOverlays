@@ -245,9 +245,9 @@ Pulsar's **Config** button, or **Ctrl+Alt+O** in game. Saved to `ProtogenCameraO
 server.
 
 - Switches for each of the three pictures.
-- **Follow the System Map**: takes the theme, the overlay style picked for it and the overlay colours from the SDX2
-  System Map plugin's settings (`SDX2_SystemMap.ini`, read only). Without that file, or with this off, the theme chosen
-  here is used (Protogen by default).
+- **Follow the 3D Star Map**: takes the theme, the overlay style picked for it and the overlay colours from the 3D Star
+  Map plugin's settings (`SDX2_SystemMap.ini`, read only). Without that file, or with this off, the theme chosen here
+  is used (Protogen by default). Picking a theme here turns this off.
 - A style of marks per picture: the theme's own, or any of Tachi nested lock, Tachi side arcs, UNN plot ring, Belter
   mark box, Belter scrap reticle, Protogen hex lock, Protogen lock ring, OPA contact box, Tynan, Classic corners, Classic rulers.
   **Tynan** is the OPA Tynan's camera HUD: a gold notched frame with the camera's name on a plate at the bottom,
