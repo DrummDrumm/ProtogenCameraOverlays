@@ -64,7 +64,8 @@ internal static class Targeting
     private static readonly List<string>[] kindControls = { new List<string>(), new List<string>(), new List<string>() };
     private static readonly List<string>[] kindSubs = { new List<string>(), new List<string>(), new List<string>() };
 
-    private const int MaxIcons = 64;
+    // room for the biggest ship cores' weapons: a Battleship may carry 140 offensive weapons and 34 PDCs
+    private const int MaxIcons = 192;
     private static GunState[] states = new GunState[64];
     private static float[] heats = new float[64], marks = new float[64], ammos = new float[64];
     private static bool[] hots = new bool[64], loadings = new bool[64];

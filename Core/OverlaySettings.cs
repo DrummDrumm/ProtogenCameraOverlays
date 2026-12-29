@@ -293,6 +293,18 @@ public sealed class MapLook
     public bool Noise = true;
 
     /// <summary>From the text of SDX2_SystemMap.ini; null when it names no theme.</summary>
+    /// <summary>Whether the map's set for all ships says each ship keeps its own settings (the map's default: yes).</summary>
+    public static bool PerShipOf(string text)
+    {
+        foreach (var raw in (text ?? "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (!line.StartsWith("PerShip=", StringComparison.Ordinal)) continue;
+            return !bool.TryParse(line.Substring(8).Trim(), out var b) || b;
+        }
+        return true;
+    }
+
     public static MapLook Parse(string text)
     {
         string theme = null;

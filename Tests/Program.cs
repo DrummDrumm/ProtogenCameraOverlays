@@ -123,6 +123,8 @@ internal static class Program
     private static void MapLooks()
     {
         Check(MapLook.Parse("") == null && MapLook.Parse("PipSize=3") == null, "no theme: no look");
+        Check(MapLook.PerShipOf("Theme=OPA") && MapLook.PerShipOf("PerShip=True\r\n") && !MapLook.PerShipOf("Theme=OPA\r\nPerShip=False\r\n"),
+            "the map keeps a theme per ship unless its PerShip is off");
         var m = MapLook.Parse("Theme=OPA\r\nFeedNoise=False\r\nOverlay.OPA=TachiArcs\r\nOverlay.Tachi=UnnPlot\r\nColor.OPA.OvLine=#FF0000\r\nColor.Tachi.OvLine=#00FF00\r\n");
         Check(m != null && m.Theme.Base == MapTheme.Opa && m.Overlay == FeedOverlay.TachiArcs && !m.Noise, "map look read");
         Check(m.Theme.OverlayLine.R == 255 && m.Theme.OverlayLine.G == 0, "map overlay colour read (its own theme's only)");
@@ -496,6 +498,14 @@ internal static class Program
         var probe = new ProbeCanvas();
         TargetInfo.DrawIcons(probe, 100, 0, 200, 2f, many);
         Check(probe.MaxX <= 300.5f && probe.MinX >= 99.5f && probe.Calls > 60, "sixty icons shrink to the window's width");
+        // a full Cruiser: 1 turreted + 2 fixed railguns, 70 torpedo launchers, 26 PDCs on a narrow strip
+        var ck = new int[99];
+        for (int i = 0; i < 99; i++) ck[i] = i < 3 ? 0 : i < 73 ? 1 : 2;
+        var cruiser = new TargetInfo { Weapons = 99, IconStates = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(GunState.Ready, 99)), IconKinds = ck, IconCount = 99 };
+        var crRows = new RowCanvas(); float crH = TargetInfo.DrawIcons(crRows, 0, 0, 200, 2f, cruiser);
+        var crProbe = new ProbeCanvas(); TargetInfo.DrawIcons(crProbe, 100, 0, 200, 2f, cruiser);
+        Check(crH > 0 && crRows.Rows.Count == 2 /* rows with PDC discs: the 26 wrap onto two */ && crProbe.Calls >= 99 && crProbe.MaxX <= 300.5f && crProbe.MinX >= 99.5f,
+            "a Cruiser's 99 weapons wrap onto more rows instead of shrinking away");
         var lettered = new ProbeCanvas();
         TargetInfo.DrawIcons(lettered, 0, 0, 400, 2f, v, true);
         Check(lettered.Texts == st.Length && new ProbeCanvas().Texts == 0 && probe.Texts == 0, "letters under each icon only when asked for");
@@ -533,6 +543,8 @@ internal static class Program
         var three = new TargetInfo { Weapons = 2, Rail = g }.Lines();
         Check(new TargetInfo().Lines().Length == 0 && three.Length == 3 && three[0].StartsWith("RAIL x2") && three[1] == "TORP   ----" && three[2] == "PDC   ----", "three lines: rail, torpedo, point defence");
         Check(TargetInfo.Kind("sdx_railgunImprovisedLightFixed") == 0 && TargetInfo.Kind("sdx_torpedoLauncherLightDouble") == 1 && TargetInfo.Kind("sdx_pdcMcrnAdv") == 2 && TargetInfo.Kind("LargeBlockDrill") == -1 && TargetInfo.Kind(null) == -1, "weapon kinds by subtype");
+        Check(TargetInfo.Kind("sdx_railgunImprovisedLightTurretedSlope") == 0 && TargetInfo.Kind("sdx_railgunUnnMediumTurretedSlopeMes") == 0 && TargetInfo.Kind("sdx_pdcUnnAdvHalfSlope") == 2,
+            "the 45-degree sloped turreted railguns and coilgun (12-28 patch) are railguns");
         Check(TargetInfo.Short("  Large Reactor ") == "LARGE REACTOR" && TargetInfo.Short("A very long block name indeed, too long").Length <= 22 && TargetInfo.Short(null) == "", "block names kept short");
         var s = OverlaySettings.Parse(new OverlaySettings { FireControl = false }.Serialize());
         Check(!s.FireControl && new OverlaySettings().FireControl, "targeting setting round trip, on by default");

@@ -32,25 +32,58 @@ public class Plugin : IPlugin
 
     // ---- the System Map plugin's look (its settings file, re-read when it changes)
     private static string MapPath => Path.Combine(MyFileSystem.UserDataPath ?? "", "Storage", "SDX2_SystemMap.ini");
-    private static DateTime mapStamp;
+    /// <summary>The map keeps each ship's settings in its own file here, named after the ship (when PerShip is on).</summary>
+    private static string MapShipsDir => Path.Combine(MyFileSystem.UserDataPath ?? "", "Storage", "SDX2_SystemMap_Ships");
+    private static DateTime mapStamp, mapGlobalStamp;
+    private static string mapReadPath, mapShip;
+    private static bool mapPerShip = true;
     private static double nextMapCheck;
-    /// <summary>The look set in the SDX2 System Map plugin; null when it has no settings file.</summary>
+    /// <summary>The look set in the 3D Star Map plugin; null when it has no settings file.</summary>
     public static MapLook Map { get; private set; }
 
+    /// <summary>The map's file name for a ship's own settings (the same rule the map uses).</summary>
+    internal static string MapShipFile(string ship)
+    {
+        var sb = new System.Text.StringBuilder();
+        var bad = Path.GetInvalidFileNameChars();
+        foreach (char ch in ship.Trim()) sb.Append(Array.IndexOf(bad, ch) >= 0 || ch == '.' ? '_' : ch);
+        string name = sb.Length == 0 ? "ship" : sb.Length > 80 ? sb.ToString(0, 80) : sb.ToString();
+        return name + ".ini";
+    }
+
+    /// <summary>
+    /// Every 2 s: the map's look. The map keeps a theme per ship by default (PerShip), saved in that ship's own file,
+    /// so read the file of the ship last sat in when it has one, else the set for all ships.
+    /// </summary>
     private static void CheckMap()
     {
         if (Now < nextMapCheck) return;
         nextMapCheck = Now + 2;
         try
         {
-            string path = MapPath;
-            if (!File.Exists(path)) { Map = null; mapStamp = default; return; }
+            string global = MapPath;
+            if (!File.Exists(global)) { Map = null; mapStamp = default; mapReadPath = null; return; }
+            var gStamp = File.GetLastWriteTimeUtc(global);
+            if (gStamp != mapGlobalStamp)
+            {
+                mapGlobalStamp = gStamp;
+                mapPerShip = MapLook.PerShipOf(File.ReadAllText(global));
+            }
+            var seat = Sandbox.Game.World.MySession.Static?.ControlledEntity as Sandbox.Game.Entities.MyShipController;
+            string ship = seat?.CubeGrid?.DisplayName;
+            if (!string.IsNullOrWhiteSpace(ship)) mapShip = ship;
+            string path = global;
+            if (mapPerShip && mapShip != null)
+            {
+                string own = Path.Combine(MapShipsDir, MapShipFile(mapShip));
+                if (File.Exists(own)) path = own;
+            }
             var stamp = File.GetLastWriteTimeUtc(path);
-            if (stamp == mapStamp) return;
-            mapStamp = stamp;
+            if (stamp == mapStamp && path == mapReadPath) return;
+            mapStamp = stamp; mapReadPath = path;
             Map = MapLook.Parse(File.ReadAllText(path));
         }
-        catch (Exception e) { LogThrottled("can't read the System Map's settings: " + e.Message); }
+        catch (Exception e) { LogThrottled("can't read the 3D Star Map's settings: " + e.Message); }
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

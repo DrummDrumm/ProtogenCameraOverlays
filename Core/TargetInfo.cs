@@ -246,6 +246,25 @@ public struct TargetInfo
         float size = Math.Min(full, room / (n * spread - (spread - 1) + (runs - 1)));
         bool split = runs > 1 && size < full - 0.01f;
         if (split) size = Math.Min(full, room / (longest * spread - (spread - 1)));
+        // a big ship (a Cruiser or Battleship has dozens of launchers): a run too long for one row wraps onto more,
+        // so the icons keep a readable size instead of shrinking away
+        int cols = int.MaxValue, rowCount = split ? runs : 1;
+        float least = Math.Min(full, 4 * u);
+        if (size < least)
+        {
+            split = true;
+            cols = Math.Max(1, (int)((room + least * (spread - 1)) / (least * spread)));
+            size = Math.Min(full, room / (Math.Min(cols, longest) * spread - (spread - 1)));
+            rowCount = 0;
+            for (int i = 0; i < n;)
+            {
+                int end = i + 1;
+                while (end < n && v.IconKinds[end] == v.IconKinds[i]) end++;
+                rowCount += (end - i + cols - 1) / cols;
+                i = end;
+            }
+            longest = Math.Min(longest, cols);
+        }
         if (size < 2) return 0;
         float step = size * spread, t = size * (style == Blocks ? 0.4f : 0.7f);
         bool words = labels && t >= 5;   // letters too small to read are left out
@@ -259,7 +278,7 @@ public struct TargetInfo
         float bars = (heat ? barH : 0) + (ammo ? barH : 0) + (heat && ammo ? Math.Max(1f, size * 0.1f) : 0);
         float rowH = nameH + size + barGap + bars + (words ? t + 1.5f * u : 0), gapY = pad * (shapes ? 0.95f : 0.75f);
         if (shapes) barGap += size * 0.08f;
-        int rows = split ? runs : 1;
+        int rows = rowCount;
         float most = split ? longest * step - size * (spread - 1) : n * step - size * (spread - 1) + (runs - 1) * size;
         float back = Math.Min(width, most + 2 * pad), height = rows * rowH + (rows + 1) * gapY;
         drawnWidth = back;
@@ -270,7 +289,7 @@ public struct TargetInfo
         {
             // one row: a run of one kind when split, everything otherwise
             int end = i + 1;
-            while (end < n && (!split || v.IconKinds[end] == v.IconKinds[i])) end++;
+            while (end < n && (!split || v.IconKinds[end] == v.IconKinds[i]) && end - i < cols) end++;
             float w = split ? (end - i) * step - size * (spread - 1) : most;
             float x = left + (width - w) / 2 + size / 2;
             for (int k = i; k < end; k++)
