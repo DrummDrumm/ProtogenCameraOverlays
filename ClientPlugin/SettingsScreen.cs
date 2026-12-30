@@ -232,7 +232,7 @@ internal sealed partial class SettingsScreen : MyGuiScreenBase
             s.FireControl, v => s.FireControl = v);
         Check("Weapon icon letters", "Under each weapon icon below the target window, its state in a few letters: RDY ready, LD loaded, RLD reloading, MT empty, NR not ready, OFF off or broken, HOT slowed by heat, OVH overheated. The icons spread out to make room.",
             s.IconText, v => s.IconText = v);
-        Combo("Weapon icons", "How the weapon icons below the target window are drawn. Plain shapes: a barrel, a dart, a circle. Silhouettes: a railgun, a torpedo and a turret, like the System Map's ship icons. Block previews: each weapon's own block picture from the game, tinted by its state.",
+        Combo("Weapon icons", "How the weapon icons below the target window are drawn. Plain shapes: a barrel, a dart, a circle. Silhouettes: a railgun, a torpedo and a turret, like the 3D Star Map's ship icons. Block previews: each weapon's own block picture from the game, tinted by its state.",
             TargetInfo.IconStyles, Math.Max(0, Math.Min(2, s.IconStyle)), v => s.IconStyle = v);
         Check("Ammo bars", "Under each weapon icon below the target window, a bar for how full its magazine is: amber when a quarter or less is left, an amber outline while it reloads, red when empty. Give a weapon a short name over its icon (and in the camera's gun lines) with a line in its Custom Data: overlay label = RG1 (up to 4 letters).",
             s.AmmoBars, v => s.AmmoBars = v);
@@ -253,7 +253,7 @@ internal sealed partial class SettingsScreen : MyGuiScreenBase
         int sel = 0;
         if (DestOverlay.TryParse(s.StyleOf(feed), out var cur))
             for (int i = 0; i < DestOverlay.Styles.Length; i++) if (DestOverlay.Styles[i].Style == cur) sel = i + 1;
-        Combo(text, "The style of marks over this picture. \"Theme's own\" follows the theme (and the System Map's choice when it is followed).",
+        Combo(text, "The style of marks over this picture. \"Theme's own\" follows the theme (and the 3D Star Map's choice when it is followed).",
             names, sel, i => { s.SetStyle(feed, i == 0 ? OverlaySettings.OwnStyle : DestOverlay.Styles[i - 1].Style.ToString()); previewFeed = feed; });
     }
 

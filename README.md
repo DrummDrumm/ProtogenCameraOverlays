@@ -1,6 +1,6 @@
 # Protogen Systems Camera Overlays
 
-A Pulsar client plugin for Space Engineers (built for Sigma Draconis Expanse 2). It draws the SDX2 System Map's feed
+A Pulsar client plugin for Space Engineers (built for Sigma Draconis Expanse 2). It draws the 3D Star Map's feed
 overlays over three pictures:
 
 | Picture | Needs | How it is drawn |
@@ -24,8 +24,8 @@ right: none).
 
 ## Install
 
-In Pulsar, open **Plugins**, add **Protogen Systems Camera Overlays** and restart the game. Until it's listed on
-PluginHub, build it yourself: run `Deploy-LocalDev.ps1` with the game closed, then tick it in Pulsar's local plugins.
+Pulsar → Plugins → **Protogen Systems Camera Overlays** → enable, restart the game. For a local build, run
+`Deploy-LocalDev.ps1` (with the game closed), then enable it under Pulsar's local plugins.
 
 **Bugs, questions and feature requests:** join the [Protogen Systems Discord](https://discord.gg/7385kKGj8T), or open an
 [issue on GitHub](https://github.com/DrummDrumm/ProtogenCameraOverlays/issues). For a bug, say what you were doing and what happened, and
@@ -141,7 +141,7 @@ turreted, and is checked twice a second. Turn it off with **Railgun ready notice
 **Weapon icons** picks how they are drawn:
 
 - **Plain shapes**: the barrel, dart and circle above.
-- **Silhouettes**: in the manner of the System Map's ship icons - a twin-rail railgun, a finned torpedo and a point
+- **Silhouettes**: in the manner of the 3D Star Map's ship icons - a twin-rail railgun, a finned torpedo and a point
   defence turret seen from above, muzzle up, outlined in the state's colour and filled by state (strong ready, lighter
   loaded, faint loading, outline only otherwise).
 - **Block previews**: each weapon's own block picture from the game (the one in the build menu), so an MCRN turret
@@ -315,7 +315,7 @@ Files that need Windows are wrapped in `#if !LINUX`, and `LinuxStubs.cs` stands 
 ## Layout
 
 - `Core/` has no game references: the overlay drawing (`DestOverlay.cs`) and themes (`MapTheme.cs`), copied from the
-  SDX2 System Map so this plugin stands alone, plus the settings.
+  3D Star Map so this plugin stands alone, plus the settings.
 - `ClientPlugin/` is the plugin: `ScreenFeeds.cs` (camera view, Target View), `LcdFeeds.cs` (Camera LCD),
   `Links.cs` (finding the two other plugins), `Guns.cs` (forward cameras and railguns), `WcLink.cs` (WeaponCore's
   mod API), `Targeting.cs` (fire control settings, the painted point, the weapons and ammo for the HUD strips), `SettingsScreen.cs`, `HudAreas.cs` (its part
@@ -327,7 +327,8 @@ Files that need Windows are wrapped in `#if !LINUX`, and `LinuxStubs.cs` stands 
 
 ## Changes
 
-**Not released yet**
+**0.2.1**
+- Text players read now says "3D Star Map" instead of "System Map".
 - HUD strips: the ship's weapons (ready, loading, empty, ammo and heat) and the ammo on board, above the toolbar
   whenever you fly the ship, each optional and movable.
 - A Help tab and a Discord button in the settings window.
