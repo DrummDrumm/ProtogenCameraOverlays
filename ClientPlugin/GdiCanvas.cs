@@ -1,3 +1,5 @@
+// Windows only: GDI+ (System.Drawing) isn't there on Linux. Pulsar defines LINUX there; see LinuxStubs.cs.
+#if !LINUX
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -150,3 +152,4 @@ internal sealed class GdiCanvas : IMapCanvas, IIconCanvas, IDisposable
         brush.Dispose(); pen.Dispose(); format.Dispose();
     }
 }
+#endif

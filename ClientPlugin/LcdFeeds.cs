@@ -1,3 +1,5 @@
+// Windows only: the LCD overlay is painted with GDI+, which isn't there on Linux. Pulsar defines LINUX there; see LinuxStubs.cs.
+#if !LINUX
 using System;
 using System.Collections.Concurrent;
 using System.Drawing;
@@ -335,3 +337,4 @@ internal static class TexturePixels
         }
     }
 }
+#endif

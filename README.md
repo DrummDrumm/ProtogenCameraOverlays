@@ -12,6 +12,9 @@ overlays over three pictures:
 Camera LCD and Target View are optional. Each is found by name when the game starts; without one, its overlay simply
 doesn't appear. Nothing in either plugin is changed.
 
+**On Linux** (Pulsar's native Linux build) everything works except the overlay on Camera LCD screens and the second
+screen: both need Windows (GDI+ and WinForms), so there they're left out and the settings have no 2nd Screen tab.
+
 Previews of every style are in [previews/styles.png](previews/styles.png) (left of each pair: a locked target in view;
 right: none).
 
@@ -219,7 +222,7 @@ The **2nd Screen** tab puts up to three windows on another monitor. They share i
 second-screen windows (3D Star Map, Route Planner, Damage Control, Docking Solutions, Virtual Displays): one row of
 buttons across the top shows or hides each window, and the same layout editor moves and sizes them. Each window is off
 until you switch it on under **Windows**, which lists every plugin's windows. They need a second monitor and never open
-on the one the game is on.
+on the one the game is on. Windows only: on Linux there's no second screen and no 2nd Screen tab.
 
 - **Target View**: Target View's own picture of your locked target, copied from the game (5 to 30 times a second,
   **Picture rate**), with the overlay over it. Under **Target View shows**, each part is on or off by itself: the target
@@ -302,6 +305,13 @@ The first builds both the .NET Framework 4.8 (Pulsar Legacy) and .NET 10 (Pulsar
 offline checks and renders the previews. The third copies the Interim build to Pulsar's `Local` folder; then tick
 **Protogen Systems Camera Overlays** in Pulsar's plugin list and restart the game.
 
+```powershell
+dotnet build ClientPlugin\ProtogenCameraOverlays.csproj -f net10.0 -c Release -p:LinuxCheck=true -o "$env:TEMP\CameraOverlaysLinux"
+```
+
+This compiles the plugin the way Pulsar does on Linux (`LINUX` defined, no WinForms or GDI+) without deploying it.
+Files that need Windows are wrapped in `#if !LINUX`, and `LinuxStubs.cs` stands in for them there.
+
 ## Layout
 
 - `Core/` has no game references: the overlay drawing (`DestOverlay.cs`) and themes (`MapTheme.cs`), copied from the
@@ -323,6 +333,8 @@ offline checks and renders the previews. The third copies the Interim build to P
 - A Help tab and a Discord button in the settings window.
 - A second screen: Target View's picture with its overlay (each part on or off), the weapon icons and the ammo on
   board, each in its own window on the shared Protogen second screen, set up on a new 2nd Screen tab.
+- Linux: the plugin now loads on Pulsar's native Linux build, without the Camera LCD overlay and the second screen
+  (both Windows only).
 
 **0.2.0**
 - The overlays hide while either Star Map's full-screen map is open (the SDX2 Star Map mod's or the 3D Star Map

@@ -1,3 +1,5 @@
+// Windows only, like SecondScreen.cs: on Linux the settings have no 2nd Screen tab.
+#if !LINUX
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -255,3 +257,4 @@ internal sealed partial class SettingsScreen
         }
     }
 }
+#endif

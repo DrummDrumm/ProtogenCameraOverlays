@@ -1,3 +1,5 @@
+// Windows only: the windows are WinForms. Pulsar defines LINUX there; see LinuxStubs.cs.
+#if !LINUX
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -571,3 +573,4 @@ internal sealed class PanelWindow : Form
         return true;
     }
 }
+#endif

@@ -66,7 +66,11 @@ internal sealed partial class SettingsScreen : MyGuiScreenBase
     public override void HandleInput(bool receivedFocusInThisUpdate)
     {
         base.HandleInput(receivedFocusInThisUpdate);
+#if LINUX
+        Drag();
+#else
         if (tab == SecondTabNo) SecondInput(); else Drag();
+#endif
         if (unfocused || !FirstUpdateServed) return;
         unfocused = true;
         FocusedControl = null;
@@ -80,11 +84,18 @@ internal sealed partial class SettingsScreen : MyGuiScreenBase
         var caption = AddCaption("Protogen Systems Camera Overlays");
         float top = caption.Position.Y + caption.Size.Y / 2 + 0.03f;
         Tab("Settings", -W / 2 + 0.03f, caption.Position.Y, SettingsTab);
+#if LINUX
+        // no second screen on Linux (SecondScreen.cs is Windows only): no 2nd Screen tab
+        Tab("Help", -W / 2 + 0.035f + TabW, caption.Position.Y, HelpTab);
+        caption.Position = new Vector2(Math.Max(0, -W / 2 + 0.055f + 2 * TabW + caption.Size.X / 2), caption.Position.Y);
+        if (tab == HelpTab) HelpPage(top); else SettingsPage(s, top);
+#else
         Tab("2nd Screen", -W / 2 + 0.035f + TabW, caption.Position.Y, SecondTabNo);
         Tab("Help", -W / 2 + 0.04f + 2 * TabW, caption.Position.Y, HelpTab);
         // the title right of the tabs, in the middle while it fits there
         caption.Position = new Vector2(Math.Max(0, -W / 2 + 0.06f + 3 * TabW + caption.Size.X / 2), caption.Position.Y);
         if (tab == HelpTab) HelpPage(top); else if (tab == SecondTabNo) SecondPage(s, top); else SettingsPage(s, top);
+#endif
 
         // ---- bottom
         float bottom = H / 2 - 0.025f;
@@ -249,7 +260,9 @@ internal sealed partial class SettingsScreen : MyGuiScreenBase
     public override bool Draw()
     {
         if (!base.Draw()) return false;
+#if !LINUX
         if (tab == SecondTabNo) { DrawSecond(); return true; }
+#endif
         if (preview is Vector3 pv)
         {
             try

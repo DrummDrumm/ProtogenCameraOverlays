@@ -48,12 +48,19 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
   </ItemGroup>
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' And '$(LinuxCheck)' != 'true'">
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
   </ItemGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <!-- Space Engineers only runs on Windows -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <!-- Linux check: `dotnet build -f net10.0 -c Release -p:LinuxCheck=true` compiles the way Pulsar does on Linux
+       (LINUX defined, no WinForms or GDI+), without deploying. -->
+  <PropertyGroup Condition="'$(LinuxCheck)' == 'true'">
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <RunPostBuildEvent>Never</RunPostBuildEvent>
   </PropertyGroup>
 
   <ItemGroup>
