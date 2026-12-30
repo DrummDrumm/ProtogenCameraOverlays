@@ -13,3 +13,6 @@ previews/*
 # local test-range notes and builder (they hold personal paths)
 TEST-WORLD.md
 Tools/build-test-world.py
+
+# offline test images from the Tests project; never committed
+Tests/previews/
